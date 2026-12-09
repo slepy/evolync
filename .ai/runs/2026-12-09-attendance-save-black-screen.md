@@ -12,7 +12,7 @@ Adding attendance (New session → Create) or saving a session (Save) no longer 
 
 ## Scope
 
-- `useLeaveScreen.leave`: after the action succeeds, wait for the UI to finish drawing the saving state (two animation frames) before `onLeave` navigates.
+- `useLeaveScreen.leave`: render the saving state and wait until the UI has drawn it (two animation frames) before the write starts; after the write the screen is held and `onLeave` navigates.
 - `AttendanceCreateScreen` and `AttendanceSessionScreen` move to `useLeaveScreen` (`leave` + `hold`), so they get the same wait and freeze.
 
 ## Non-goals
@@ -24,13 +24,13 @@ Adding attendance (New session → Create) or saving a session (Save) no longer 
 ## Risks
 
 - Not reproduced on a device in this run (no signed-in Android build available to the agent); the fix targets the only remaining render that coincides with the pop. Needs a manual check on Android.
-- Leaving waits ~2 frames (≈33 ms) longer — invisible next to the spinner.
+- The write starts ~2 frames (≈33 ms) later — invisible behind the spinner.
 
 ## Implementation Plan
 
 ### Phase 1: Leave after the saving state is drawn
 
-- 1.1 `useLeaveScreen` waits two animation frames after a successful action before `onLeave`; tests cover the order.
+- 1.1 `useLeaveScreen` renders the leaving state, waits two animation frames, then runs the write and leaves; tests cover the order.
 
 ### Phase 2: Attendance screens on useLeaveScreen
 
@@ -39,13 +39,15 @@ Adding attendance (New session → Create) or saving a session (Save) no longer 
 
 ## Progress
 
+PR: #90
+
 > Convention: `- [ ]` pending, `- [x]` done. Append ` — <commit sha>` when a step lands. Do not rename step titles.
 
 ### Phase 1: Leave after the saving state is drawn
 
-- [ ] 1.1 useLeaveScreen waits for the saving state to be drawn before leaving
+- [x] 1.1 useLeaveScreen waits for the saving state to be drawn before leaving — d97a066, ecde661
 
 ### Phase 2: Attendance screens on useLeaveScreen
 
-- [ ] 2.1 AttendanceCreateScreen uses leave / hold
-- [ ] 2.2 AttendanceSessionScreen uses leave / hold
+- [x] 2.1 AttendanceCreateScreen uses leave / hold — 1c7031e
+- [x] 2.2 AttendanceSessionScreen uses leave / hold — 1c7031e
