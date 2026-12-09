@@ -1,0 +1,29 @@
+# Student event participation: Save button and Paid lock
+
+Goal: on the student's event details screen, the Attending / Absent answer is saved with a Save button (not on a row tap), and a participation the instructor marked Paid is shown as paid and can't be edited.
+
+## Scope
+
+- `src/modules/events/components/StudentEventDetailsScreen.tsx` — local draft answer, `SubScreenPage` `footer` `PrimaryButton` (shown only once the draft differs from the saved status), clear Paid state.
+- `src/modules/events/hooks/useParticipantStatus.ts` — observe the participant record (`observeWithColumns`) so a Paid set by the instructor and pulled by sync shows up without reopening the screen.
+- Pure draft logic in `studentEvents.ts` + tests.
+
+Non-goals: instructor screens, the student events list, payments module.
+
+## Root cause
+
+- `ChoiceList` `onChange` called `setStatus` directly → every row tap saved.
+- `useParticipantStatus` fetched once (no `.observe()`), so the Paid status stayed stale; the Paid card was a plain row that didn't read as "already paid".
+
+## Risks
+
+- Students without a participant record still can't answer (unchanged).
+
+## Progress
+
+> Convention: `- [ ]` pending, `- [x]` done. Append ` — <commit sha>` when a step lands. Do not rename step titles.
+
+### Phase 1: Participation save and paid lock
+
+- [ ] 1.1 Observe the participant record in useParticipantStatus
+- [ ] 1.2 Draft answer with Save button and visible Paid state
