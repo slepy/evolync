@@ -42,6 +42,8 @@ foreign key and blocked every later push of the device.
 
 ## Progress
 
+PR: #92
+
 > Convention: `- [ ]` pending, `- [x]` done. Append ` — <commit sha>` when a step lands. Do not rename step titles.
 
 ### Phase 1: Skip orphan participants on push
