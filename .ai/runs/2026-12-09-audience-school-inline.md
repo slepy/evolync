@@ -43,6 +43,8 @@ The only board (EventEdit) draws the members variant; the school sheet has no bo
 
 ## Progress
 
+PR: #94
+
 > Convention: `- [ ]` pending, `- [x]` done. Append ` — <commit sha>` when a step lands. Do not rename step titles.
 
 ### Phase 1: Inline school list
@@ -51,4 +53,4 @@ The only board (EventEdit) draws the members variant; the school sheet has no bo
 
 ### Phase 2: Design
 
-- [ ] 2.1 Board for 10B with Specific school and canvas entry
+- [x] 2.1 Board for 10B with Specific school and canvas entry — 879d4d0
