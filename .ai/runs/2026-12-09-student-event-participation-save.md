@@ -25,5 +25,5 @@ Non-goals: instructor screens, the student events list, payments module.
 
 ### Phase 1: Participation save and paid lock
 
-- [ ] 1.1 Observe the participant record in useParticipantStatus
-- [ ] 1.2 Draft answer with Save button and visible Paid state
+- [x] 1.1 Observe the participant record in useParticipantStatus — 1c8bce3
+- [x] 1.2 Draft answer with Save button and visible Paid state — 830b5e0
