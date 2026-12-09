@@ -15,6 +15,7 @@ import type {
   UpsertEventParticipantDto,
 } from "../types/dto";
 import { EventRepository, EventParticipantRepository } from "../repositories";
+import { participantsOutsideAudience } from "./audienceParticipants";
 
 // ============================================================================
 // Events
@@ -291,6 +292,27 @@ export const addParticipantsToEvent = async (
   });
 
   return created;
+};
+
+/**
+ * After the audience was narrowed (edit, 10B): removes the participants whose
+ * member is not in `keepMemberIds`. Paid participants stay.
+ */
+export const removeParticipantsOutsideAudience = async (
+  eventId: string,
+  keepMemberIds: string[]
+): Promise<number> => {
+  const participants = await EventParticipantRepository.findByEventId(eventId);
+  const removed = participantsOutsideAudience(participants, keepMemberIds);
+  if (removed.length === 0) return 0;
+
+  await EventParticipantRepository.softDeleteBatch(removed);
+
+  sync().catch((err) => {
+    console.error("[removeParticipantsOutsideAudience] Sync failed:", err);
+  });
+
+  return removed.length;
 };
 
 /**
