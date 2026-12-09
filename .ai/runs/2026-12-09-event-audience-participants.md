@@ -41,3 +41,7 @@ The same happens when unchecking members of a "selected members" event, or narro
 
 - [x] 1.1 Helper + service removing participants outside the audience, with tests — f7ebd2d
 - [x] 1.2 useUpdateEvent removes participants outside the new audience on Save — f0a4abb
+
+### Phase 2: Review fixes
+
+- [x] 2.1 Partial unique index on event_participants so a removed member can be re-added — 5835231
