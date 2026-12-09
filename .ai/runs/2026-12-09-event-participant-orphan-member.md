@@ -46,4 +46,4 @@ foreign key and blocked every later push of the device.
 
 ### Phase 1: Skip orphan participants on push
 
-- [ ] 1.1 Skip pushed event participants whose member is missing on the server, with a test
+- [x] 1.1 Skip pushed event participants whose member is missing on the server, with a test — 160609c
