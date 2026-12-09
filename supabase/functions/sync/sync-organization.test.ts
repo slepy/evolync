@@ -5,8 +5,8 @@ import { syncOrganization } from "./sync-organization.ts";
 /**
  * Supabase client stand-in: every query builder call chains, awaiting a query
  * resolves to no rows (the owner's organization for its lookup; an update the
- * row it matched by id, none for ids in `missing`; a products lookup by ids
- * the ones not in `missing` or upserted before), and writes are logged as
+ * row it matched by id, none for ids in `missing`; a products / school_members
+ * lookup by ids the ones not in `missing` or upserted before), and writes are logged as
  * "<method> <table>" (upserts with the ids they carry).
  */
 function recordingClient(writes: string[], missing: string[] = []) {
@@ -20,7 +20,7 @@ function recordingClient(writes: string[], missing: string[] = []) {
             ? { id: "org1" }
             : calls.includes("update") && id && !missing.includes(id)
             ? [{ id }]
-            : table === "products" && calls.includes("select") && !calls.includes("update") && ids
+            : ["products", "school_members"].includes(table) && calls.includes("select") && !calls.includes("update") && ids
             ? ids.filter(stored).map((i) => ({ id: i }))
             : [];
           return (resolve: (value: unknown) => void) => resolve({ data, error: null });
@@ -115,5 +115,35 @@ Deno.test("a new variant whose product is neither pushed nor stored is skipped, 
   assertEquals(
     writes.filter((w) => w.includes(" product")),
     ["upsert products new", "upsert product_variants new-m,kept-m"],
+  );
+});
+
+Deno.test("a participant whose member is neither pushed nor stored is skipped, not failing the push", async () => {
+  const writes: string[] = [];
+
+  await syncOrganization({
+    supabaseClient: recordingClient(writes, ["gone-member", "removed"]),
+    userId: "owner",
+    lastPulledAt: 0,
+    migratedTables: [],
+    columnMigratedTables: [],
+    changes: {
+      school_members: { created: [{ id: "new-member", school_id: "s1" }], updated: [], deleted: [] },
+      events: { created: [{ id: "e1", organization_id: "org1" }], updated: [], deleted: [] },
+      event_participants: {
+        created: [
+          { id: "joined", event_id: "e1", school_member_id: "new-member" },
+          { id: "kept", event_id: "e1", school_member_id: "member" },
+        ],
+        // Soft-deleted when the audience was narrowed; the server holds neither it nor its member.
+        updated: [{ id: "removed", event_id: "e1", school_member_id: "gone-member", deleted_at: 1 }],
+        deleted: [],
+      },
+    },
+  } as any);
+
+  assertEquals(
+    writes.filter((w) => w.includes(" event_participants")),
+    ["upsert event_participants joined,kept"],
   );
 });
