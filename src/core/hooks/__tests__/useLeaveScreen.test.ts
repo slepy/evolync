@@ -52,6 +52,34 @@ describe("useLeaveScreen", () => {
     act(() => renderer.unmount());
   });
 
+  it("leaves only after the UI has drawn two frames since the write (Android black screen)", async () => {
+    const frames: Array<() => void> = [];
+    (globalThis as any).requestAnimationFrame = (cb: () => void) => frames.push(cb);
+    const flushFrame = async () => {
+      const due = frames.splice(0);
+      due.forEach((cb) => cb());
+      await new Promise((r) => setTimeout(r, 0));
+    };
+    try {
+      const { api, renderer } = await mount();
+      let left = 0;
+      let done!: Promise<boolean>;
+      await act(async () => {
+        done = api().leave(async () => {}, () => (left += 1));
+        await new Promise((r) => setTimeout(r, 0));
+      });
+      assert.equal(left, 0, "not in the frame the saving state is mounted");
+      await flushFrame();
+      assert.equal(left, 0, "not after one frame");
+      await flushFrame();
+      assert.equal(left, 1);
+      assert.equal(await done, true);
+      act(() => renderer.unmount());
+    } finally {
+      delete (globalThis as any).requestAnimationFrame;
+    }
+  });
+
   it("releases the view when the action fails and shows what arrived", async () => {
     const { api, setLabel, shown, renderer } = await mount();
     let left = 0;
