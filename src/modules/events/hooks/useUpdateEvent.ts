@@ -1,6 +1,12 @@
 import { useCallback, useState } from "react";
 import Event from "@/database/models/Event";
-import { updateEvent, cancelEvent, deleteEvent, addParticipantsToEvent } from "../services";
+import {
+  updateEvent,
+  cancelEvent,
+  deleteEvent,
+  addParticipantsToEvent,
+  removeParticipantsOutsideAudience,
+} from "../services";
 import { SchoolRepository } from "@/modules/school/repositories";
 import { StudentRepository } from "@/modules/students/repositories";
 import type { UpdateEventDto } from "../types/dto";
@@ -85,6 +91,19 @@ export const useUpdateEvent = (eventId: string | undefined, organizationId?: str
         // Create participant records if there are any members to add
         if (participantMemberIds.length > 0) {
           await addParticipantsToEvent(eventId, participantMemberIds);
+        }
+
+        // A narrowed audience drops the members left out (paid ones stay).
+        // The whole organization includes everyone, so nothing is removed then.
+        if (formData.visibility === "whitelist" && whitelistMemberIds) {
+          await removeParticipantsOutsideAudience(eventId, whitelistMemberIds);
+        } else if (formData.visibility === "school" && formData.schoolId) {
+          // Every member of the school counts, archived ones included.
+          const schoolMembers = await StudentRepository.findBySchoolId(formData.schoolId);
+          await removeParticipantsOutsideAudience(
+            eventId,
+            schoolMembers.map((m) => m.id)
+          );
         }
 
         return event;

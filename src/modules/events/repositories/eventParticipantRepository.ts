@@ -134,6 +134,21 @@ export const EventParticipantRepository = {
     });
   },
 
+  /** Soft-deletes the participants in one write (all or none). */
+  async softDeleteBatch(participants: EventParticipant[]): Promise<void> {
+    if (participants.length === 0) return;
+    const deletedAt = new Date();
+    await database.write(async () => {
+      await database.batch(
+        participants.map((participant) =>
+          participant.prepareUpdate((record) => {
+            record.deletedAt = deletedAt;
+          })
+        )
+      );
+    });
+  },
+
   async createBatch(
     eventId: string,
     schoolMemberIds: string[],
