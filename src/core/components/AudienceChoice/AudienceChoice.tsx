@@ -1,9 +1,7 @@
 import { School } from "lucide-react-native";
-import React, { useState } from "react";
-import { ScrollView } from "react-native";
+import React from "react";
 import { Text, YStack } from "tamagui";
 import { ChoiceList } from "../ChoiceList";
-import { FormSheet } from "../FormSheet";
 import { ListCard, ListCheck, ListCheckbox, ListIcon, ListRow, ListSection } from "../List";
 import { MemberAvatar } from "../MemberAvatar";
 import type { ListAccent } from "../List/accent";
@@ -26,9 +24,11 @@ export interface AudienceChoiceProps<T extends Audience> {
 }
 
 /**
- * Audience choice (10A / 11A): entire organization, one school (picked in
- * a sheet, its name shown as the hint; tapping it again changes the school)
- * or selected members (SELECT MEMBERS checkbox list under the choice, 10B).
+ * Audience choice (10A / 11A): entire organization, one school (SELECT
+ * SCHOOL list under the choice, one pick) or selected members (SELECT
+ * MEMBERS checkbox list under the choice, 10B). Both lists work the same way:
+ * they appear with their option and a tap on a row changes only that row's
+ * choice. With a single school, choosing the school audience picks it.
  */
 export function AudienceChoice<T extends Audience>({
   title,
@@ -44,13 +44,9 @@ export function AudienceChoice<T extends Audience>({
   errors,
   disabled,
 }: AudienceChoiceProps<T>) {
-  const [schoolSheetOpen, setSchoolSheetOpen] = useState(false);
-  const schoolName = schools.find((s) => s.id === schoolId)?.name;
-
   const choose = (value: T) => {
-    if (value === AUDIENCE.SCHOOL) {
-      if (schools.length === 1) onSchoolChange(schools[0].id);
-      else if (schools.length > 1) setSchoolSheetOpen(true);
+    if (value === AUDIENCE.SCHOOL && schools.length === 1 && schoolId !== schools[0].id) {
+      onSchoolChange(schools[0].id);
     }
     onVisibilityChange(value);
   };
@@ -66,7 +62,7 @@ export function AudienceChoice<T extends Audience>({
         value={visibility}
         onChange={choose}
         disabled={disabled}
-        error={errors?.visibility ?? (visibility === AUDIENCE.SCHOOL ? errors?.schoolId : undefined)}
+        error={errors?.visibility}
         options={[
           {
             value: AUDIENCE.ORGANIZATION as T,
@@ -76,7 +72,7 @@ export function AudienceChoice<T extends Audience>({
           {
             value: AUDIENCE.SCHOOL as T,
             title: t("audienceSchool"),
-            hint: (visibility === AUDIENCE.SCHOOL && schoolName) || t("audienceSchoolHint"),
+            hint: t("audienceSchoolHint"),
           },
           {
             value: AUDIENCE.WHITELIST as T,
@@ -85,6 +81,39 @@ export function AudienceChoice<T extends Audience>({
           },
         ]}
       />
+
+      {visibility === AUDIENCE.SCHOOL ? (
+        <ListSection variant="label" title={t("audienceSelectSchool")} accent={accent}>
+          {schools.length === 0 ? (
+            <Text fontSize={13} fontWeight="$secondary" color="$neutralMuted">
+              {t("emptyNoSchools")}
+            </Text>
+          ) : (
+            <ListCard role="radiogroup" aria-label={t("audienceSelectSchool")}>
+              {schools.map((school) => {
+                const checked = school.id === schoolId;
+                return (
+                  <ListRow
+                    key={school.id}
+                    size="md"
+                    role="radio"
+                    aria-checked={checked}
+                    title={school.name}
+                    leading={<ListIcon icon={School} accent="school" size={44} />}
+                    trailing={checked ? <ListCheck accent={accent} /> : undefined}
+                    onPress={disabled || checked ? undefined : () => onSchoolChange(school.id)}
+                  />
+                );
+              })}
+            </ListCard>
+          )}
+          {errors?.schoolId ? (
+            <Text fontSize={12.5} fontWeight="$secondary" color="$trashText">
+              {errors.schoolId}
+            </Text>
+          ) : null}
+        </ListSection>
+      ) : null}
 
       {visibility === AUDIENCE.WHITELIST ? (
         <ListSection
@@ -125,29 +154,6 @@ export function AudienceChoice<T extends Audience>({
         </ListSection>
       ) : null}
 
-      <FormSheet open={schoolSheetOpen} onOpenChange={setSchoolSheetOpen} title={t("audienceSelectSchool")}>
-        <ScrollView style={{ maxHeight: 420 }}>
-          <ListCard role="radiogroup" aria-label={t("audienceSelectSchool")}>
-            {schools.map((school) => (
-              <ListRow
-                key={school.id}
-                size="md"
-                role="radio"
-                aria-checked={school.id === schoolId}
-                title={school.name}
-                accent={accent}
-                leading={<ListIcon icon={School} accent="school" size={44} />}
-                trailing={school.id === schoolId ? <ListCheck accent={accent} /> : undefined}
-                onPress={() => {
-                  onSchoolChange(school.id);
-                  onVisibilityChange(AUDIENCE.SCHOOL as T);
-                  setSchoolSheetOpen(false);
-                }}
-              />
-            ))}
-          </ListCard>
-        </ScrollView>
-      </FormSheet>
     </YStack>
   );
 }
