@@ -35,6 +35,8 @@ The same happens when unchecking members of a "selected members" event, or narro
 
 ## Progress
 
+PR: #91
+
 > Convention: `- [ ]` pending, `- [x]` done. Append ` — <commit sha>` when a step lands. Do not rename step titles.
 
 ### Phase 1: Fix
