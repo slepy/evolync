@@ -89,7 +89,17 @@ export async function syncOrganization(ctx: SyncContext): Promise<SyncPullChange
     }
 
     if (tableName === "product_variants") {
-      ({ created, updated } = await withoutOrphanVariants(supabaseClient, created, updated));
+      ({ created, updated } = await withoutOrphans(
+        supabaseClient, tableName, "product_id", "products", created, updated,
+      ));
+    }
+
+    // A participant of a member the server doesn't hold (soft-deleted on the
+    // device when an event's audience was narrowed, then pushed as an update).
+    if (tableName === "event_participants") {
+      ({ created, updated } = await withoutOrphans(
+        supabaseClient, tableName, "school_member_id", "school_members", created, updated,
+      ));
     }
 
     // Update existing records first: a soft delete frees a unique slot (one live
@@ -573,29 +583,34 @@ async function existingIds(
 }
 
 /**
- * Pushed variants without their product on the server (pushed before them,
- * so already stored when it came): neither the device nor the server holds
- * it, so the variant can never be stored and its foreign key error would
- * block every later sync of the device. Skipped and logged instead.
+ * Pushed rows of `table` whose parent (`column` → `parentTable`) is not on the
+ * server. The parent table is pushed before them, so a parent the device
+ * still holds is already stored: neither side holds it, the row can never be
+ * stored and its foreign key error would block every later sync of the
+ * device. Skipped and logged instead (product variants of a lost product;
+ * event participants of a member the server no longer holds).
  */
-async function withoutOrphanVariants(
+async function withoutOrphans(
   supabaseClient: any,
+  table: string,
+  column: string,
+  parentTable: string,
   created: any[],
   updated: any[],
 ): Promise<{ created: any[]; updated: any[] }> {
-  const productIds = [...created, ...updated].map((v) => v.product_id).filter(Boolean);
-  if (productIds.length === 0) return { created, updated };
-  const stored = new Set(await existingIds(supabaseClient, "products", productIds, (q) => q));
-  const orphans = [...created, ...updated].filter((v) => !stored.has(v.product_id));
+  const parentIds = [...created, ...updated].map((r) => r[column]).filter(Boolean);
+  if (parentIds.length === 0) return { created, updated };
+  const stored = new Set(await existingIds(supabaseClient, parentTable, parentIds, (q) => q));
+  const orphans = [...created, ...updated].filter((r) => !stored.has(r[column]));
   if (orphans.length === 0) return { created, updated };
   console.log(
-    `[SYNC:ORGANIZATION] Skipping ${orphans.length} product_variants of products missing on the server: ${
-      orphans.map((v) => `${v.id} (product ${v.product_id})`).join(", ")
+    `[SYNC:ORGANIZATION] Skipping ${orphans.length} ${table} whose ${parentTable} row is missing on the server: ${
+      orphans.map((r) => `${r.id} (${column} ${r[column]})`).join(", ")
     }`,
   );
   return {
-    created: created.filter((v) => stored.has(v.product_id)),
-    updated: updated.filter((v) => stored.has(v.product_id)),
+    created: created.filter((r) => stored.has(r[column])),
+    updated: updated.filter((r) => stored.has(r[column])),
   };
 }
 
