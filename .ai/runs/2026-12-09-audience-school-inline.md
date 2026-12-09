@@ -47,7 +47,7 @@ The only board (EventEdit) draws the members variant; the school sheet has no bo
 
 ### Phase 1: Inline school list
 
-- [ ] 1.1 AudienceChoice shows the school list under the choice, with a render test
+- [x] 1.1 AudienceChoice shows the school list under the choice, with a render test — 5797ef4
 
 ### Phase 2: Design
 
