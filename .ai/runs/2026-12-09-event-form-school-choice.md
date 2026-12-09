@@ -34,8 +34,10 @@ functional update (`setForm((f) => ({ ...f, ...patch }))`) and is not affected.
 
 ## Progress
 
+PR: #93
+
 > Convention: `- [ ]` pending, `- [x]` done. Append ` — <commit sha>` when a step lands. Do not rename step titles.
 
 ### Phase 1: Keep the chosen school
 
-- [ ] 1.1 Event form applies changes as functional updates, with a test
+- [x] 1.1 Event form applies changes as functional updates, with a test — 1e2a3ee
