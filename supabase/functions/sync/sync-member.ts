@@ -19,6 +19,7 @@ import {
   membershipChangedSince,
   ownMembershipPush,
   studentOrderPush,
+  studentMayAnswer,
   studentParticipantPush,
 } from "./utils.ts";
 import { pullTrainingsForMember } from "./sync-trainings.ts";
@@ -162,13 +163,14 @@ async function studentOrderItems(ctx: SyncContext, records: any[], scope: Studen
 
 /**
  * A student's pushed event answers: only their own participant rows, which
- * the instructor created (a student never adds or moves one).
+ * the instructor created (a student never adds or moves one), never a row
+ * the instructor marked paid and never to Paid (`studentMayAnswer`).
  */
 async function studentParticipants(ctx: SyncContext, records: any[], scope: StudentScope): Promise<any[]> {
   const server = await fetchServerRows(
     ctx,
     "event_participants",
-    "id, event_id, school_member_id",
+    "id, event_id, school_member_id, status",
     records.map((r) => r.id),
   );
   return studentParticipantPush(records).filter((r: any) => {
@@ -177,7 +179,8 @@ async function studentParticipants(ctx: SyncContext, records: any[], scope: Stud
       !!existing &&
       scope.schoolByMember.has(existing.school_member_id) &&
       existing.school_member_id === r.school_member_id &&
-      existing.event_id === r.event_id
+      existing.event_id === r.event_id &&
+      studentMayAnswer(existing, r)
     );
   });
 }
