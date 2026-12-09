@@ -2,10 +2,12 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { EventParticipantStatus } from "@/database/models/EventParticipant";
 import {
+  answerToSave,
   canStudentAnswer,
   countByParticipantStatus,
   filterStudentEvents,
   isPastEvent,
+  shownAnswer,
 } from "../components/studentEvents";
 
 const TODAY = "2099-03-10";
@@ -56,5 +58,18 @@ describe("canStudentAnswer", () => {
     assert.equal(canStudentAnswer("paid", upcoming, TODAY), false);
     assert.equal(canStudentAnswer("attending", { ...upcoming, cancelled: true }, TODAY), false);
     assert.equal(canStudentAnswer("attending", { endDate: day("2099-03-09"), cancelled: false }, TODAY), false);
+  });
+});
+
+describe("shownAnswer / answerToSave", () => {
+  it("shows the saved status until the student picks, then the pick", () => {
+    assert.equal(shownAnswer(null, "absent"), "absent");
+    assert.equal(shownAnswer("attending", "absent"), "attending");
+  });
+
+  it("saves only a pick that differs from the saved status", () => {
+    assert.equal(answerToSave(null, "absent"), null);
+    assert.equal(answerToSave("absent", "absent"), null);
+    assert.equal(answerToSave("attending", "absent"), "attending");
   });
 });

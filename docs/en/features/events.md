@@ -17,7 +17,7 @@ rules:
   - "An event has a name, a **type** (Camp, Seminar, Exam… kept by the organization), optional short note and location, start and end day, price and currency, and *Exams planned*."
   - "**Who is it for?** The whole organization, one school, or selected members. Matching active students and students without an account become **participants**, all starting *Absent*."
   - "Editing an event adds students who now match; it never removes participants."
-  - "Participant status: **Absent → Attending → Paid**. The instructor sets any status and saves with *Save*; the student answers Attending / Absent at once, unless the instructor marked them *Paid* or the event is cancelled or over. Moving a participant out of *Paid* asks *Change a paid status?* first."
+  - "Participant status: **Absent → Attending → Paid**. The instructor sets any status and saves with *Save*; the student picks Attending / Absent and saves with *Save*, unless the instructor marked them *Paid* (shown as paid, with the amount, and locked) or the event is cancelled or over. Moving a participant out of *Paid* asks *Change a paid status?* first."
   - "With *Exams planned*, each participant has a **Takes exam** switch, stored immediately. Only exam takers can get an **order for the event** (e.g. exam fee, belt), drafted on the participants screen and stored with *Save*."
   - "An event with **paid participants cannot be deleted**: it can only be **cancelled**. A cancelled event stays in the calendar and can be restored."
   - "An event type used by events cannot be deleted; the sheet says how many events use it."
@@ -94,7 +94,7 @@ flows:
         text: "*Added to an event* with the name and the start; a tap opens the student's events, where the event is listed."
         screen: NotificationsStudent
       - title: "Attending"
-        text: "The student's event details show the event and their own status; Attending / Absent is saved at once. When the student answers *Attending*, the owner gets a notification."
+        text: "The student's event details show the event and their own status; Attending / Absent is saved with *Save*; a *Paid* participation shows as paid and can't be changed. When the student answers *Attending*, the owner gets a notification."
         screen: Student
         api:
           - { id: sync-push, x: 84, y: 9 }

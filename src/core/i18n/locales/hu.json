@@ -367,7 +367,7 @@
   "eventsYourParticipation": "Részvételed",
   "eventsAttendingHint": "Ott leszek",
   "eventsAbsentHint": "Nem leszek ott",
-  "eventsPaidLockedHint": "Fizetve — csak az edző módosíthatja",
+  "eventsPaidLockedHint": "Már kifizetted — csak az edző módosíthatja",
   "eventsShortNoteOptional": "Rövid megjegyzés (nem kötelező)",
   "locationOptional": "Helyszín (nem kötelező)",
   "eventsDaysCount_one": "{{count}} nap",

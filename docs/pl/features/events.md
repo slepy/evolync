@@ -17,7 +17,7 @@ rules:
   - "Wydarzenie ma nazwę, **typ** (Obóz, Seminarium, Egzamin… prowadzone przez organizację), opcjonalną krótką notatkę i miejsce, dzień początku i końca, cenę i walutę oraz *Planowane egzaminy*."
   - "**Dla kogo?** Cała organizacja, jedna szkoła albo wybrani członkowie. Pasujący uczniowie aktywni i bez konta stają się **uczestnikami**, wszyscy jako *Nieobecni*."
   - "Edycja wydarzenia dodaje uczniów, którzy teraz pasują; nigdy nie usuwa uczestników."
-  - "Status uczestnika: **Nieobecny → Biorę udział → Opłacone**. Instruktor ustawia dowolny i zapisuje *Zapisz*; uczeń odpowiada Biorę udział / Nieobecny od razu, chyba że instruktor oznaczył go *Opłacone* albo wydarzenie jest anulowane lub zakończone. Przeniesienie uczestnika z *Opłacone* najpierw pyta *Zmienić status Opłacone?*."
+  - "Status uczestnika: **Nieobecny → Biorę udział → Opłacone**. Instruktor ustawia dowolny i zapisuje *Zapisz*; uczeń wybiera Biorę udział / Nieobecny i zapisuje *Zapisz*, chyba że instruktor oznaczył go *Opłacone* (widać to jako opłacone, z kwotą, bez edycji) albo wydarzenie jest anulowane lub zakończone. Przeniesienie uczestnika z *Opłacone* najpierw pyta *Zmienić status Opłacone?*."
   - "Przy *Planowanych egzaminach* każdy uczestnik ma przełącznik **Zdaje egzamin**, zapisywany od razu. Tylko zdający mogą dostać **zamówienie na wydarzenie** (np. opłata egzaminacyjna, pas), przygotowane na ekranie uczestników i zapisywane przez *Zapisz*."
   - "Wydarzenia z **opłaconymi uczestnikami nie można usunąć**: można je tylko **anulować**. Anulowane wydarzenie zostaje w kalendarzu i można je przywrócić."
   - "Typu używanego przez wydarzenia nie można usunąć; arkusz mówi, ile wydarzeń go używa."
@@ -94,7 +94,7 @@ flows:
         text: "*Dodano Cię do wydarzenia* z nazwą i początkiem; dotknięcie otwiera listę wydarzeń ucznia, na której jest to wydarzenie."
         screen: NotificationsStudent
       - title: "Biorę udział"
-        text: "Szczegóły wydarzenia ucznia pokazują wydarzenie i jego własny status; Biorę udział / Nieobecny zapisuje się od razu. Gdy uczeń odpowie *Biorę udział*, właściciel dostaje powiadomienie."
+        text: "Szczegóły wydarzenia ucznia pokazują wydarzenie i jego własny status; Biorę udział / Nieobecny zapisuje się przyciskiem *Zapisz*; udział *Opłacone* widać jako opłacony i nie da się go zmienić. Gdy uczeń odpowie *Biorę udział*, właściciel dostaje powiadomienie."
         screen: Student
         api:
           - { id: sync-push, x: 84, y: 9 }
