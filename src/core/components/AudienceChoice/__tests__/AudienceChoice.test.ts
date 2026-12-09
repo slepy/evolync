@@ -19,6 +19,8 @@ stub("tamagui", { Text: host("Text"), YStack: host("YStack") });
 stub("lucide-react-native", new Proxy({}, { get: (_, name) => host(String(name)) }));
 stub(path.join(components, "ChoiceList"), { ChoiceList: host("ChoiceList") });
 stub(path.join(components, "MemberAvatar"), { MemberAvatar: host("MemberAvatar") });
+stub(path.join(components, "SelectField"), { SelectField: host("SelectField") });
+stub(path.join(__dirname, "..", "SchoolSheet"), { SchoolSheet: host("SchoolSheet") });
 stub(path.join(components, "List"), {
   ListCard: host("ListCard"),
   ListCheck: host("ListCheck"),
@@ -68,36 +70,37 @@ const render = (props: Partial<React.ComponentProps<typeof AudienceChoice>> = {}
 };
 
 describe("AudienceChoice", () => {
-  it("lists the schools under the choice, like the members, with no sheet", () => {
+  it("Specific school shows the SCHOOL select field under the choice (board S section 7)", () => {
     const { tree } = render({ schoolId: "s2" });
-    const sections = byType(tree, "ListSection");
-    assert.deepEqual(sections.map((s) => s.props.title), ["audienceSelectSchool"]);
-    const rows = byType(tree, "ListRow");
-    assert.deepEqual(rows.map((r) => [r.props.title, r.props.role, r.props["aria-checked"]]), [
-      ["Mokotów", "radio", false],
-      ["Kraków", "radio", true],
-    ]);
-    assert.equal(byType(tree, "FormSheet").length, 0);
+    const [field] = byType(tree, "SelectField");
+    assert.equal(field.props.label, "school");
+    assert.equal(field.props.value, "Kraków");
+    assert.equal(field.props.placeholder, "audienceSelectSchool");
+    assert.equal(byType(tree, "SchoolSheet")[0].props.open, false);
   });
 
-  it("a tap on a school changes only the school", () => {
+  it("the field opens the school sheet; a pick there changes only the school", () => {
     const { tree, calls } = render({ schoolId: "s2" });
-    act(() => byType(tree, "ListRow")[0].props.onPress());
+    act(() => byType(tree, "SelectField")[0].props.onPress());
+    const sheet = byType(tree, "SchoolSheet")[0];
+    // toJSON() is a snapshot: read the sheet again after the state change.
+    assert.equal(sheet.props.value, "s2");
+    act(() => sheet.props.onSelect("s1"));
     assert.deepEqual(calls, ["school s1"]);
   });
 
-  it("shows the school error under the school list", () => {
+  it("an empty field shows the placeholder, the school error under it", () => {
     const { tree } = render({ errors: { schoolId: "eventValidationSchoolIdRequired" } });
-    const section = byType(tree, "ListSection")[0];
-    const texts = byType(section, "Text").flatMap((n) => n.children ?? []);
+    assert.equal(byType(tree, "SelectField")[0].props.value, undefined);
+    const texts = byType(tree, "Text").flatMap((n) => n.children ?? []);
     assert.ok(texts.includes("eventValidationSchoolIdRequired"));
     assert.equal(byType(tree, "ChoiceList")[0].props.error, undefined);
   });
 
-  it("no school list for the other audiences", () => {
+  it("no school field for the other audiences", () => {
     for (const visibility of ["organization", "whitelist"] as const) {
       const { tree } = render({ visibility });
-      assert.ok(!byType(tree, "ListSection").some((s) => s.props.title === "audienceSelectSchool"));
+      assert.equal(byType(tree, "SelectField").length, 0);
     }
   });
 
@@ -107,7 +110,7 @@ describe("AudienceChoice", () => {
     assert.deepEqual(calls, ["school s1", "visibility school"]);
   });
 
-  it("choosing the school audience with several schools leaves the pick to the list", () => {
+  it("choosing the school audience with several schools leaves the pick to the field", () => {
     const { tree, calls } = render({ visibility: "organization" });
     act(() => byType(tree, "ChoiceList")[0].props.onChange("school"));
     assert.deepEqual(calls, ["visibility school"]);

@@ -299,6 +299,7 @@
   "ordersUnknownVariant": "Unknown Variant",
   "ordersCopiedToClipboard": "Products list copied to clipboard",
   "student": "Student",
+  "school": "School",
   "ordersChooseStudent": "Choose a student",
   "ordersSearchStudents": "Search students",
   "ordersNoStudentsFound": "No students match the search",
