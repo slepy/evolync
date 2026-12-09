@@ -6,6 +6,8 @@ import {
   ListRow,
   ListSection,
   type ListAccent,
+  PrimaryButton,
+  StatusBadge,
   SubScreenPage,
   withAlpha,
 } from "@/core/components";
@@ -16,7 +18,7 @@ import { formatPrice } from "@/core/utils/formatters";
 import { showError } from "@/core/utils/confirmAction";
 import { localToday, timestampToDay } from "@/modules/trainings/types/helpers";
 import { CalendarDays, MapPin, Shapes } from "lucide-react-native";
-import React from "react";
+import React, { useState } from "react";
 import { ActivityIndicator } from "react-native";
 import { Text, XStack, YStack } from "tamagui";
 import { PARTICIPANT_STATUS_STYLE } from "../constants";
@@ -25,7 +27,7 @@ import { useEventTypeName } from "../hooks/useEventTypes";
 import { useParticipantStatus } from "../hooks/useParticipantStatus";
 import { eventDayCount } from "./eventFormState";
 import { formatEventDates } from "./formatEventDates";
-import { canStudentAnswer } from "./studentEvents";
+import { answerToSave, canStudentAnswer, shownAnswer } from "./studentEvents";
 
 interface StudentEventDetailsScreenProps {
   eventId: string;
@@ -44,14 +46,17 @@ const STATUS_ACCENT: Record<EventParticipantStatus, ListAccent> = {
 /**
  * Event details for a student (10C without the instructor actions): name
  * with the day count, short note, date and location rows, price, and the
- * student's own participation. Attending / Absent is answered here and saved
- * at once; Paid (set by the instructor), a cancelled or a finished event
- * shows the status read-only.
+ * student's own participation. Attending / Absent is picked here and written
+ * by the Save button (shown once the student picks); Paid (set by the
+ * instructor) shows as paid and locked, a cancelled or a finished event shows
+ * the status read-only.
  */
 export const StudentEventDetailsScreen: React.FC<StudentEventDetailsScreenProps> = ({ eventId, memberId }) => {
   const { event, isLoading } = useEvent(eventId);
   const typeName = useEventTypeName(event?.typeId);
   const participation = useParticipantStatus(eventId, memberId);
+  // The student's unsaved Attending / Absent pick; null until they pick.
+  const [draft, setDraft] = useState<EventParticipantStatus | null>(null);
 
   if (isLoading || participation.isLoading || !event) {
     return (
@@ -78,10 +83,13 @@ export const StudentEventDetailsScreen: React.FC<StudentEventDetailsScreenProps>
     participation.participant !== null &&
     canStudentAnswer(status, { endDate: event.endDate, cancelled: isCancelled }, localToday());
 
-  const answer = async (value: EventParticipantStatus) => {
-    if (value === status) return;
+  const isPaid = status === EVENT_PARTICIPANT_STATUS.PAID;
+
+  const save = async () => {
+    const value = answerToSave(draft, status);
     try {
-      await participation.setStatus(value, false);
+      if (value) await participation.setStatus(value, false);
+      setDraft(null);
     } catch (err) {
       console.error("[StudentEventDetails] Answer failed:", err);
       showError(t("errorUpdateFailed"));
@@ -89,7 +97,20 @@ export const StudentEventDetailsScreen: React.FC<StudentEventDetailsScreenProps>
   };
 
   return (
-    <SubScreenPage title={t("eventsDetailsTitle")} context="student">
+    <SubScreenPage
+      title={t("eventsDetailsTitle")}
+      context="student"
+      footer={
+        canAnswer && draft !== null ? (
+          <PrimaryButton
+            label={t("save")}
+            accent="events"
+            onPress={save}
+            loading={participation.isUpdating}
+          />
+        ) : undefined
+      }
+    >
       <YStack gap={8}>
         <XStack alignItems="center" gap={10} flexWrap="wrap">
           <Text
@@ -139,9 +160,12 @@ export const StudentEventDetailsScreen: React.FC<StudentEventDetailsScreenProps>
             <Text fontSize={14} fontWeight="600" color="$paymentsTint" opacity={0.8}>
               {t("fieldPrice")}
             </Text>
-            <Text fontSize={20} fontWeight="$title" color="$paymentsTint">
-              {formatPrice(event.price, event.currency)}
-            </Text>
+            <XStack alignItems="center" gap={10}>
+              {isPaid ? <StatusBadge label={t("statusPaid")} color="payments" size="md" /> : null}
+              <Text fontSize={20} fontWeight="$title" color="$paymentsTint">
+                {formatPrice(event.price, event.currency)}
+              </Text>
+            </XStack>
           </XStack>
         ) : null}
       </YStack>
@@ -152,8 +176,8 @@ export const StudentEventDetailsScreen: React.FC<StudentEventDetailsScreenProps>
             label={t("eventsYourParticipation")}
             accent="events"
             disabled={participation.isUpdating}
-            value={status}
-            onChange={answer}
+            value={shownAnswer(draft, status)}
+            onChange={setDraft}
             options={[
               {
                 value: EVENT_PARTICIPANT_STATUS.ATTENDING,
@@ -167,7 +191,14 @@ export const StudentEventDetailsScreen: React.FC<StudentEventDetailsScreenProps>
           <ListCard>
             <ListRow
               title={t(style.label)}
-              subtitle={status === EVENT_PARTICIPANT_STATUS.PAID ? t("eventsPaidLockedHint") : undefined}
+              subtitle={isPaid ? t("eventsPaidLockedHint") : undefined}
+              trailing={
+                isPaid && event.price > 0 ? (
+                  <Text fontSize={16} fontWeight="$title" color="$paymentsTint">
+                    {formatPrice(event.price, event.currency)}
+                  </Text>
+                ) : undefined
+              }
               leading={<ListIcon icon={style.icon} accent={STATUS_ACCENT[status]} size={44} />}
             />
           </ListCard>

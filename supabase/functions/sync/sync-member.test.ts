@@ -295,7 +295,9 @@ Deno.test("a student's push writes only their own membership, orders and answers
     { id: "own-belt-m", product_id: "own-belt", price: 50, currency: "EUR", ...stamps(OLD) },
   ];
   tables.event_participants = [
-    { id: "my-part", event_id: "foreign-event", school_member_id: "me-there", ...stamps(OLD) },
+    { id: "my-part", event_id: "foreign-event", school_member_id: "me-there", status: "absent", ...stamps(OLD) },
+    { id: "my-paid-part", event_id: "paid-event", school_member_id: "me-there", status: "paid", ...stamps(OLD) },
+    { id: "my-forged-part", event_id: "other-event", school_member_id: "me-there", status: "absent", ...stamps(OLD) },
     { id: "classmate-part", event_id: "foreign-event", school_member_id: "classmate", ...stamps(OLD) },
   ];
   const writes: { op: string; table: string; rows: Row[] }[] = [];
@@ -352,6 +354,10 @@ Deno.test("a student's push writes only their own membership, orders and answers
         created: [{ id: "self-invite", event_id: "not-invited", school_member_id: "me-there", status: "attending" }],
         updated: [
           { id: "my-part", event_id: "foreign-event", school_member_id: "me-there", status: "attending" },
+          // Answered offline before the instructor's Paid arrived: Paid stays
+          { id: "my-paid-part", event_id: "paid-event", school_member_id: "me-there", status: "attending" },
+          // Only the instructor sets Paid
+          { id: "my-forged-part", event_id: "other-event", school_member_id: "me-there", status: "paid" },
           { id: "classmate-part", event_id: "foreign-event", school_member_id: "classmate", status: "attending" },
         ],
         deleted: [],

@@ -17,7 +17,7 @@ rules:
   - "Az eseménynek van neve, **típusa** (Tábor, Szeminárium, Vizsga… a szervezet vezeti), opcionális rövid megjegyzése és helyszíne, kezdő és záró napja, ára és pénzneme, valamint *Vizsgák tervezve* kapcsolója."
   - "**Kinek szól?** Az egész szervezetnek, egy iskolának vagy kiválasztott tagoknak. Az illeszkedő aktív és fiók nélküli tanulók **résztvevők** lesznek, mind *Hiányzik* állapotban."
   - "Az esemény szerkesztése hozzáadja az újonnan illeszkedő tanulókat; résztvevőt soha nem távolít el."
-  - "Résztvevői állapot: **Hiányzik → Részt vesz → Fizetve**. Az oktató bármelyiket beállítja és a *Mentés* gombbal menti; a tanuló a Részt vesz / Hiányzik választ azonnal menti, kivéve ha az oktató *Fizetve* állapotba tette, vagy az esemény lemondott vagy véget ért. A *Fizetve* állapotból való továbbléptetés előbb rákérdez: *Módosítod a fizetett állapotot?*."
+  - "Résztvevői állapot: **Hiányzik → Részt vesz → Fizetve**. Az oktató bármelyiket beállítja és a *Mentés* gombbal menti; a tanuló a Részt vesz / Hiányzik választ a *Mentés* gombbal menti, kivéve ha az oktató *Fizetve* állapotba tette (fizetettként, az összeggel és zárolva látszik), vagy az esemény lemondott vagy véget ért. A *Fizetve* állapotból való továbbléptetés előbb rákérdez: *Módosítod a fizetett állapotot?*."
   - "*Vizsgák tervezve* esetén minden résztvevőnek van **Vizsgázik** kapcsolója, amely azonnal mentődik. Csak a vizsgázók kaphatnak **eseményrendelést** (pl. vizsgadíj, öv), amelyet a résztvevők képernyőjén vázolnak fel és a *Mentés* tárol el."
   - "**Fizető résztvevőkkel rendelkező esemény nem törölhető**, csak **lemondható**. A lemondott esemény a naptárban marad, és visszaállítható."
   - "Eseményekben használt típus nem törölhető; a lap megmondja, hány esemény használja."
@@ -94,7 +94,7 @@ flows:
         text: "*Hozzáadtak egy eseményhez* a névvel és a kezdéssel; koppintásra megnyílik a tanuló eseménylistája, amelyen az esemény szerepel."
         screen: NotificationsStudent
       - title: "Részt vesz"
-        text: "A tanuló eseményrészletei az eseményt és a saját állapotát mutatják; a Részt vesz / Hiányzik azonnal mentődik. Ha a tanuló *Részt vesz* választ ad, a tulajdonos értesítést kap."
+        text: "A tanuló eseményrészletei az eseményt és a saját állapotát mutatják; a Részt vesz / Hiányzik a *Mentés* gombbal mentődik; a *Fizetve* részvétel fizetettként látszik és nem módosítható. Ha a tanuló *Részt vesz* választ ad, a tulajdonos értesítést kap."
         screen: Student
         api:
           - { id: sync-push, x: 84, y: 9 }

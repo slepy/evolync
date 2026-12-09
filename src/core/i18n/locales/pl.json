@@ -383,7 +383,7 @@
   "eventsYourParticipation": "Twój udział",
   "eventsAttendingHint": "Biorę udział",
   "eventsAbsentHint": "Nie biorę udziału",
-  "eventsPaidLockedHint": "Opłacone — zmienić może tylko instruktor",
+  "eventsPaidLockedHint": "Już opłacone — zmienić może tylko instruktor",
   "eventsShortNoteOptional": "Krótka notatka (opcjonalnie)",
   "locationOptional": "Lokalizacja (opcjonalnie)",
   "eventsDaysCount_one": "{{count}} dzień",

@@ -190,6 +190,21 @@ export function studentParticipantPush(records: any[]): any[] {
   return records.map(({ takes_exam: _takesExam, ...r }: any) => r);
 }
 
+/** The answers a student may give to an event: Paid is the instructor's. */
+const STUDENT_PARTICIPANT_STATUSES = ["absent", "attending"];
+
+/**
+ * Whether a student's pushed participant row may be written over the stored
+ * one: never once the instructor marked it paid (the push would overwrite
+ * Paid with an answer given before it reached the device), and never to a
+ * status other than Attending / Absent. Sync writes with the service role,
+ * so the RLS policy on event_participants does not apply here.
+ */
+export function studentMayAnswer(stored: { status?: string }, pushed: { status?: string }): boolean {
+  if (stored.status === "paid") return false;
+  return pushed.status === undefined || STUDENT_PARTICIPANT_STATUSES.includes(pushed.status);
+}
+
 /**
  * A student's pushed orders without event_id: only orders created by the
  * owner from an event (10D Add order) belong to it.

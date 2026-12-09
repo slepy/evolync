@@ -44,3 +44,18 @@ export const canStudentAnswer = (
   event: { endDate: Date; cancelled: boolean },
   today: string,
 ): boolean => status !== EVENT_PARTICIPANT_STATUS.PAID && !event.cancelled && !isPastEvent(event, today);
+
+/**
+ * The answer shown in the Attending / Absent choice: the student's unsaved
+ * pick, else the saved status. Paid never shows as a pick (it is read-only).
+ */
+export const shownAnswer = (
+  draft: EventParticipantStatus | null,
+  saved: EventParticipantStatus,
+): EventParticipantStatus => draft ?? saved;
+
+/** The answer Save writes, or null when nothing differs from the saved status. */
+export const answerToSave = (
+  draft: EventParticipantStatus | null,
+  saved: EventParticipantStatus,
+): EventParticipantStatus | null => (draft !== null && draft !== saved ? draft : null);
