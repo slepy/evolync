@@ -914,6 +914,14 @@
       "w": 390,
       "x": 5176,
       "y": 18508
+    },
+    "EventEditSchool.dc.html": {
+      "h": 1440,
+      "is_interactive": true,
+      "title": "10B1 · Edit event, Specific school: SELECT SCHOOL list under the choice (one pick, like Selected members in 10B; also 11A / 11B)",
+      "w": 390,
+      "x": 4706,
+      "y": 10758
     }
   },
   "createdOnFiles": {
@@ -1123,6 +1131,7 @@
     "TrainingExtendSheet.dc.html",
     "EventCreate.dc.html",
     "EventEdit.dc.html",
+    "EventEditSchool.dc.html",
     "EventDetails.dc.html",
     "EventParticipants.dc.html",
     "EventParticipantsExams.dc.html",
