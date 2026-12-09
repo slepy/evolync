@@ -54,3 +54,7 @@ PR: #94
 ### Phase 2: Design
 
 - [x] 2.1 Board for 10B with Specific school and canvas entry — 879d4d0
+
+### Phase 3: Follow the design-mockups skill
+
+- [x] 3.1 Specific school as a SCHOOL select field + School sheet (skill sections 4 and 7), boards 10B1 / 10B2 / 11B / 11C, skill note — ed6d52b
