@@ -29,11 +29,13 @@ export const afterNextFrame = (): Promise<void> =>
  * action resolving to `false` stays on the screen; a rejection stays and is
  * rethrown for the caller's error handling.
  *
- * After the action, `onLeave` waits until the UI has drawn the saving state:
- * a local write takes milliseconds, so the route used to be popped while
- * Fabric was still mounting the render that started it (spinner, disabled
- * rows) — views of a screen changed in the frame it is removed, the same
- * black screen.
+ * The action starts only once the UI has drawn the leaving state (Save with
+ * its spinner, disabled rows). A local write takes milliseconds: started at
+ * once it could resolve before React rendered that state, so the records'
+ * emission rendered together with it and `hold` kept the already-saved view
+ * (attendance: "session exists", Open); and the route was popped while
+ * Fabric was still mounting it — views of a screen changed in the frame it
+ * is removed, the same black screen.
  */
 export const useLeaveScreen = () => {
   const [leaving, setLeaving] = useState(false);
@@ -45,6 +47,7 @@ export const useLeaveScreen = () => {
     leavingRef.current = true;
     setLeaving(true);
     try {
+      await afterNextFrame();
       if ((await action()) === false) {
         leavingRef.current = false;
         setLeaving(false);
@@ -55,7 +58,6 @@ export const useLeaveScreen = () => {
       setLeaving(false);
       throw err;
     }
-    await afterNextFrame();
     onLeave();
     return true;
   }, []);

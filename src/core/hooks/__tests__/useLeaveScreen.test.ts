@@ -52,7 +52,7 @@ describe("useLeaveScreen", () => {
     act(() => renderer.unmount());
   });
 
-  it("leaves only after the UI has drawn two frames since the write (Android black screen)", async () => {
+  it("writes only after the UI has drawn the leaving state (Android black screen)", async () => {
     const frames: Array<() => void> = [];
     (globalThis as any).requestAnimationFrame = (cb: () => void) => frames.push(cb);
     const flushFrame = async () => {
@@ -61,19 +61,32 @@ describe("useLeaveScreen", () => {
       await new Promise((r) => setTimeout(r, 0));
     };
     try {
-      const { api, renderer } = await mount();
+      const { api, setLabel, shown, renderer } = await mount();
+      let wrote = 0;
       let left = 0;
       let done!: Promise<boolean>;
       await act(async () => {
-        done = api().leave(async () => {}, () => (left += 1));
-        await new Promise((r) => setTimeout(r, 0));
+        done = api().leave(
+          async () => {
+            wrote += 1;
+            setLabel("saved"); // the records re-emit at once (fast local write)
+          },
+          () => (left += 1),
+        );
       });
-      assert.equal(left, 0, "not in the frame the saving state is mounted");
-      await flushFrame();
-      assert.equal(left, 0, "not after one frame");
-      await flushFrame();
+      assert.deepEqual(shown(), { label: "unsaved", leaving: true }, "the leaving state renders first");
+      assert.equal(wrote, 0, "not in the frame the leaving state is mounted");
+      await act(async () => {
+        await flushFrame();
+      });
+      assert.equal(wrote, 0, "not after one frame");
+      await act(async () => {
+        await flushFrame();
+        assert.equal(await done, true);
+      });
+      assert.equal(wrote, 1);
       assert.equal(left, 1);
-      assert.equal(await done, true);
+      assert.deepEqual(shown(), { label: "unsaved", leaving: true }, "the emission is held");
       act(() => renderer.unmount());
     } finally {
       delete (globalThis as any).requestAnimationFrame;
