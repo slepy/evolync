@@ -39,5 +39,5 @@ The same happens when unchecking members of a "selected members" event, or narro
 
 ### Phase 1: Fix
 
-- [ ] 1.1 Helper + service removing participants outside the audience, with tests
-- [ ] 1.2 useUpdateEvent removes participants outside the new audience on Save
+- [x] 1.1 Helper + service removing participants outside the audience, with tests — f7ebd2d
+- [x] 1.2 useUpdateEvent removes participants outside the new audience on Save — f0a4abb
