@@ -4,7 +4,6 @@ import type { EventParticipantStatus } from "@/database/models/EventParticipant"
 import { useStore } from "@/store";
 import { EventParticipantRepository } from "../repositories";
 import {
-  getParticipantByEventAndMember,
   updateParticipantStatus,
   upsertEventParticipant,
 } from "../services";
@@ -22,35 +21,43 @@ export const useParticipantStatus = (
   schoolMemberId: string | undefined
 ) => {
   const [participant, setParticipant] = useState<EventParticipant | null>(null);
+  // Snapshot of participant.status: the observer re-emits the same (mutated)
+  // record instance, which alone would not re-render.
+  const [observedStatus, setObservedStatus] = useState<EventParticipantStatus | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isUpdating, setIsUpdating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { user } = useStore();
 
-  // Load participant status
+  // Observe the participant, so a status set elsewhere (the instructor's Paid,
+  // pulled by sync) shows up without reopening the screen.
   useEffect(() => {
     if (!eventId || !schoolMemberId) {
       setParticipant(null);
+      setObservedStatus(null);
       setIsLoading(false);
       return;
     }
 
-    const loadParticipant = async () => {
-      try {
-        const result = await getParticipantByEventAndMember(
-          eventId,
-          schoolMemberId
-        );
-        setParticipant(result);
-      } catch (err) {
+    setIsLoading(true);
+    const subscription = EventParticipantRepository.observeByEventAndMember(
+      eventId,
+      schoolMemberId
+    ).subscribe({
+      next: (results) => {
+        const record = results[0] ?? null;
+        setParticipant(record);
+        setObservedStatus(record?.status ?? null);
+        setIsLoading(false);
+      },
+      error: (err) => {
         console.error("[useParticipantStatus] Load error:", err);
         setError(t("errorLoadingFailed"));
-      } finally {
         setIsLoading(false);
-      }
-    };
+      },
+    });
 
-    loadParticipant();
+    return () => subscription.unsubscribe();
   }, [eventId, schoolMemberId]);
 
   // Update status (for instructors)
@@ -77,6 +84,7 @@ export const useParticipantStatus = (
             isInstructor
           );
           setParticipant(updated);
+          setObservedStatus(updated.status);
         } else {
           // Create new participant record
           const created = await upsertEventParticipant({
@@ -86,6 +94,7 @@ export const useParticipantStatus = (
             statusChangedBy: user.id,
           });
           setParticipant(created);
+          setObservedStatus(created.status);
         }
       } catch (err) {
         const message =
@@ -101,7 +110,7 @@ export const useParticipantStatus = (
 
   // Toggle RSVP (for students: absent <-> attending)
   const handleToggleRsvp = useCallback(async () => {
-    const currentStatus = participant?.status || "absent";
+    const currentStatus = observedStatus || "absent";
 
     // Students can only toggle between absent and attending
     if (currentStatus === "paid") {
@@ -112,13 +121,13 @@ export const useParticipantStatus = (
       currentStatus === "attending" ? "absent" : "attending";
 
     await handleSetStatus(newStatus, false);
-  }, [participant?.status, handleSetStatus]);
+  }, [observedStatus, handleSetStatus]);
 
   return {
     participant,
-    status: participant?.status || "absent",
-    isPaid: participant?.status === "paid",
-    isAttending: participant?.status === "attending",
+    status: observedStatus || "absent",
+    isPaid: observedStatus === "paid",
+    isAttending: observedStatus === "attending",
     isLoading,
     isUpdating,
     error,

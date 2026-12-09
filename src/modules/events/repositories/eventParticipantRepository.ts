@@ -178,6 +178,18 @@ export const EventParticipantRepository = {
       .observeWithColumns(["status", "takes_exam"]);
   },
 
+  /** One member's participation in one event (0 or 1 rows), re-emitted on a status change. */
+  observeByEventAndMember(eventId: string, schoolMemberId: string) {
+    const collection = database.get<EventParticipant>("event_participants");
+    return collection
+      .query(
+        Q.where("event_id", eventId),
+        Q.where("school_member_id", schoolMemberId),
+        Q.where("deleted_at", null)
+      )
+      .observeWithColumns(["status", "takes_exam"]);
+  },
+
   observeByMemberId(schoolMemberId: string) {
     const collection = database.get<EventParticipant>("event_participants");
     return collection
