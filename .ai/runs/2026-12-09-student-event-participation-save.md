@@ -21,6 +21,8 @@ Non-goals: instructor screens, the student events list, payments module.
 
 ## Progress
 
+PR: #89
+
 > Convention: `- [ ]` pending, `- [x]` done. Append ` — <commit sha>` when a step lands. Do not rename step titles.
 
 ### Phase 1: Participation save and paid lock
