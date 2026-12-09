@@ -10,6 +10,8 @@ Goal: on the student's event details screen, the Attending / Absent answer is sa
 
 Non-goals: instructor screens, the student events list, payments module.
 
+Follow-up (user request): `supabase/functions/sync` — the student push skips a participant row stored as paid and any pushed status other than absent / attending (sync uses the service role, so RLS did not guard it).
+
 ## Root cause
 
 - `ChoiceList` `onChange` called `setStatus` directly → every row tap saved.
@@ -29,3 +31,7 @@ PR: #89
 
 - [x] 1.1 Observe the participant record in useParticipantStatus — 1c8bce3
 - [x] 1.2 Draft answer with Save button and visible Paid state — 830b5e0
+
+### Phase 2: Server guard for Paid
+
+- [x] 2.1 Sync push refuses student changes to a Paid participation — d53a041
