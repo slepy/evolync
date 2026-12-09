@@ -78,8 +78,12 @@ describe("AttendanceCreateScreen", () => {
   it("does not flip to 'session exists' while Create saves and leaves (Android crash)", async () => {
     const { renderer, created, bodies } = await mount();
     const labels: string[] = [];
+    // The tap renders the saving state; the write starts once it is drawn.
     await act(async () => {
       bodyProps(renderer).onSubmit();
+    });
+    assert.equal(bodyProps(renderer).isSaving, true);
+    await act(async () => {
       await wait(200);
     });
     labels.push(bodyProps(renderer).buttonLabel);

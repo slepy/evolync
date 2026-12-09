@@ -1,8 +1,9 @@
 import { TrashButton } from "@/core/components";
 import TrainingSession from "@/database/models/TrainingSession";
 import { LoadingScreen } from "@/core/components";
+import { useLeaveScreen } from "@/core/hooks/useLeaveScreen";
 import { confirmDelete } from "@/core/utils/confirmDelete";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useAttendance } from "../hooks/useAttendance";
 import { TrainingSessionRepository } from "../repositories";
 import { deleteTrainingSession } from "../services";
@@ -20,20 +21,17 @@ interface AttendanceSessionScreenProps {
 /** Session details (13B): tap a status to change it; Save appears after a change; the trash deletes the session. */
 export const AttendanceSessionScreen: React.FC<AttendanceSessionScreenProps> = ({ schoolId, sessionId, onSaved }) => {
   const [session, setSession] = useState<TrainingSession | null>(null);
-  const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const { attendanceList, isLoading, isSaving, error, toggleStatus, saveAll, runAndLeave } = useAttendance(
     sessionId,
     schoolId,
   );
-  // Set while Save / Delete runs and after it: the screen is leaving and must not re-render (Android black screen).
-  const leavingRef = useRef(false);
+  // Save / Delete leave the screen: it stays as it was until it is gone (Android black screen).
+  const { leaving, leave, hold } = useLeaveScreen();
 
   useEffect(() => {
     const subscription = TrainingSessionRepository.observeById(sessionId).subscribe({
-      next: (next: TrainingSession) => {
-        if (!leavingRef.current) setSession(next);
-      },
+      next: setSession,
       error: (err: Error) => console.error("[AttendanceSessionScreen] Load session error:", err),
     });
     return () => subscription.unsubscribe();
@@ -41,38 +39,25 @@ export const AttendanceSessionScreen: React.FC<AttendanceSessionScreenProps> = (
 
   const changed = attendanceList.some((item) => item.record && item.status !== item.record.status);
 
-  const handleSave = async () => {
-    if (leavingRef.current) return;
-    leavingRef.current = true;
-    try {
-      if (await saveAll()) onSaved();
-      else leavingRef.current = false;
-    } catch {
-      leavingRef.current = false;
+  const handleSave = () =>
+    leave(saveAll, onSaved).catch(() => {
       // The hook keeps the error, shown above the button.
-    }
-  };
+    });
 
   const handleDelete = () =>
     confirmDelete(t("attendanceDeleteTitle"), t("attendanceDeleteMessage"), async () => {
-      if (leavingRef.current) return;
-      setIsDeleting(true);
       setDeleteError(null);
-      leavingRef.current = true;
       try {
-        if (await runAndLeave(() => deleteTrainingSession(sessionId))) onSaved();
-        else leavingRef.current = false;
+        await leave(() => runAndLeave(() => deleteTrainingSession(sessionId)), onSaved);
       } catch (err) {
-        leavingRef.current = false;
         console.error("[AttendanceSessionScreen] Delete error:", err);
         setDeleteError(t("errorDeleteFailed"));
-        setIsDeleting(false);
       }
     });
 
-  if (isLoading || !session) return <LoadingScreen />;
+  if (isLoading || !session) return hold(<LoadingScreen />);
 
-  return (
+  return hold(
     <AttendanceSessionBody
       title={formatSessionShort(session.sessionDate, dateLocaleTag(t("locale")))}
       rows={attendanceList}
@@ -84,10 +69,10 @@ export const AttendanceSessionScreen: React.FC<AttendanceSessionScreenProps> = (
       // Saved records change in place: keep Save (with its spinner) until the screen is gone.
       showButton={changed || isSaving}
       onSubmit={handleSave}
-      isSaving={isSaving || isDeleting}
+      isSaving={isSaving || leaving}
       error={deleteError ?? error}
       headerAction={
-        <TrashButton label={t("attendanceDeleteTitle")} onPress={handleDelete} disabled={isSaving || isDeleting} />
+        <TrashButton label={t("attendanceDeleteTitle")} onPress={handleDelete} disabled={isSaving || leaving} />
       }
     />
   );

@@ -52,6 +52,47 @@ describe("useLeaveScreen", () => {
     act(() => renderer.unmount());
   });
 
+  it("writes only after the UI has drawn the leaving state (Android black screen)", async () => {
+    const frames: Array<() => void> = [];
+    (globalThis as any).requestAnimationFrame = (cb: () => void) => frames.push(cb);
+    const flushFrame = async () => {
+      const due = frames.splice(0);
+      due.forEach((cb) => cb());
+      await new Promise((r) => setTimeout(r, 0));
+    };
+    try {
+      const { api, setLabel, shown, renderer } = await mount();
+      let wrote = 0;
+      let left = 0;
+      let done!: Promise<boolean>;
+      await act(async () => {
+        done = api().leave(
+          async () => {
+            wrote += 1;
+            setLabel("saved"); // the records re-emit at once (fast local write)
+          },
+          () => (left += 1),
+        );
+      });
+      assert.deepEqual(shown(), { label: "unsaved", leaving: true }, "the leaving state renders first");
+      assert.equal(wrote, 0, "not in the frame the leaving state is mounted");
+      await act(async () => {
+        await flushFrame();
+      });
+      assert.equal(wrote, 0, "not after one frame");
+      await act(async () => {
+        await flushFrame();
+        assert.equal(await done, true);
+      });
+      assert.equal(wrote, 1);
+      assert.equal(left, 1);
+      assert.deepEqual(shown(), { label: "unsaved", leaving: true }, "the emission is held");
+      act(() => renderer.unmount());
+    } finally {
+      delete (globalThis as any).requestAnimationFrame;
+    }
+  });
+
   it("releases the view when the action fails and shows what arrived", async () => {
     const { api, setLabel, shown, renderer } = await mount();
     let left = 0;

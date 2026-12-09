@@ -2,8 +2,9 @@ import { DEFAULT_ATTENDANCE_STATUS } from "@/database/models/AttendanceRecord";
 import type SchoolMember from "@/database/models/SchoolMember";
 import type TrainingSession from "@/database/models/TrainingSession";
 import { DateTimeField, LoadingScreen, PillGroup } from "@/core/components";
+import { useLeaveScreen } from "@/core/hooks/useLeaveScreen";
 import { StudentRepository } from "@/modules/students/repositories";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Text, YStack } from "tamagui";
 import { TrainingSessionRepository } from "../repositories";
 import { createSessionWithAttendance } from "../services";
@@ -41,20 +42,17 @@ export const AttendanceCreateScreen: React.FC<AttendanceCreateScreenProps> = ({ 
   const [pastDay, setPastDay] = useState(() => yesterdayKey(now));
   const [rows, setRows] = useState<AttendanceRow[] | null>(null);
   const [sessions, setSessions] = useState<TrainingSession[] | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const locale = dateLocaleTag(t("locale"));
 
   /*
-   * While Create saves and the screen leaves, the lists stay as they were: the
-   * new session would otherwise flip the whole screen to "already exists"
-   * (every row disabled, Open) in the same frame the route is popped, and on
-   * Android (Fabric) re-parenting views during that removal closes the app.
-   * Emissions that arrive meanwhile are kept and applied if Create fails.
+   * While Create saves and the screen leaves, it stays as it was (`hold`): the
+   * new session would otherwise flip it to "already exists" (every row
+   * disabled, Open) in the frame the route is popped, and on Android (Fabric)
+   * changing views during that removal closes the app or leaves a black
+   * screen. What arrives meanwhile is shown if Create fails.
    */
-  const savingRef = useRef(false);
-  const pendingMembers = useRef<SchoolMember[] | null>(null);
-  const pendingSessions = useRef<TrainingSession[] | null>(null);
+  const { leaving, leave, hold } = useLeaveScreen();
 
   const applyMembers = (members: SchoolMember[]) =>
     setRows((prev) => {
@@ -70,13 +68,7 @@ export const AttendanceCreateScreen: React.FC<AttendanceCreateScreenProps> = ({ 
 
   useEffect(() => {
     const subscription = StudentRepository.observeActiveBySchoolId(schoolId).subscribe({
-      next: (members: SchoolMember[]) => {
-        if (savingRef.current) {
-          pendingMembers.current = members;
-          return;
-        }
-        applyMembers(members);
-      },
+      next: applyMembers,
       error: (err: Error) => {
         console.error("[AttendanceCreateScreen] Members observer error:", err);
         setError(t("attendanceErrorLoadingAttendance"));
@@ -88,13 +80,7 @@ export const AttendanceCreateScreen: React.FC<AttendanceCreateScreenProps> = ({ 
 
   useEffect(() => {
     const subscription = TrainingSessionRepository.observeBySchoolId(schoolId).subscribe({
-      next: (next: TrainingSession[]) => {
-        if (savingRef.current) {
-          pendingSessions.current = next;
-          return;
-        }
-        setSessions(next);
-      },
+      next: setSessions,
       error: (err: Error) => {
         console.error("[AttendanceCreateScreen] Sessions observer error:", err);
         setError(t("attendanceErrorLoadingAttendance"));
@@ -112,32 +98,26 @@ export const AttendanceCreateScreen: React.FC<AttendanceCreateScreenProps> = ({ 
       onOpenSession(existing.id);
       return;
     }
-    if (!rows || rows.length === 0 || savingRef.current) return;
-    savingRef.current = true;
-    setIsSaving(true);
+    if (!rows || rows.length === 0) return;
     setError(null);
     try {
-      await createSessionWithAttendance(
-        schoolId,
-        sessionDate,
-        rows.map((row) => ({ memberId: row.member.id, status: row.status })),
+      await leave(
+        () =>
+          createSessionWithAttendance(
+            schoolId,
+            sessionDate,
+            rows.map((row) => ({ memberId: row.member.id, status: row.status })),
+          ),
+        onCreated,
       );
-      // Leave without another render: the screen is being removed.
-      onCreated();
     } catch (err) {
       console.error("[AttendanceCreateScreen] Create error:", err);
-      savingRef.current = false;
-      if (pendingMembers.current) applyMembers(pendingMembers.current);
-      if (pendingSessions.current) setSessions(pendingSessions.current);
-      pendingMembers.current = null;
-      pendingSessions.current = null;
       setError(err instanceof Error ? err.message : t("errorSaveFailed"));
-      setIsSaving(false);
     }
   };
 
   // Both lists first: before the sessions load, Create could add a second session to a day that has one.
-  if (!rows || !sessions) return <LoadingScreen />;
+  if (!rows || !sessions) return hold(<LoadingScreen />);
 
   const existsNote = existing ? t("attendanceSessionExists") : null;
   const dayPicker = (
@@ -153,7 +133,7 @@ export const AttendanceCreateScreen: React.FC<AttendanceCreateScreenProps> = ({ 
     />
   );
 
-  return (
+  return hold(
     <AttendanceSessionBody
       title={t("attendanceNewSession")}
       rows={existing ? rows.map((row) => ({ ...row, disabled: true })) : rows}
@@ -165,7 +145,7 @@ export const AttendanceCreateScreen: React.FC<AttendanceCreateScreenProps> = ({ 
       buttonLabel={existing ? t("open") : t("create")}
       showButton
       onSubmit={handleCreate}
-      isSaving={isSaving}
+      isSaving={leaving}
       error={error}
     >
       {day === "today" ? (

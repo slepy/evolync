@@ -1,6 +1,21 @@
 import { useCallback, useRef, useState, type ReactElement } from "react";
 
 /**
+ * Resolves once the UI has drawn what was rendered before the call: two
+ * animation frames (one is not enough, the second starts after the first
+ * frame's native mount). Without a frame loop (tests) a short timeout.
+ */
+export const afterNextFrame = (): Promise<void> =>
+  new Promise((resolve) => {
+    const raf: ((cb: () => void) => unknown) | undefined = (globalThis as any).requestAnimationFrame;
+    if (typeof raf !== "function") {
+      setTimeout(resolve, 16);
+      return;
+    }
+    raf(() => raf(() => resolve()));
+  });
+
+/**
  * Keeps a screen as it is while an action that leaves it (Save, Delete) runs
  * and after it succeeds. The action writes records the screen observes: they
  * re-emit, the Save footer hides (no changes left), a deleted record turns the
@@ -13,6 +28,14 @@ import { useCallback, useRef, useState, type ReactElement } from "react";
  * `leave(action, onLeave)`: a second call while one runs is ignored; an
  * action resolving to `false` stays on the screen; a rejection stays and is
  * rethrown for the caller's error handling.
+ *
+ * The action starts only once the UI has drawn the leaving state (Save with
+ * its spinner, disabled rows). A local write takes milliseconds: started at
+ * once it could resolve before React rendered that state, so the records'
+ * emission rendered together with it and `hold` kept the already-saved view
+ * (attendance: "session exists", Open); and the route was popped while
+ * Fabric was still mounting it — views of a screen changed in the frame it
+ * is removed, the same black screen.
  */
 export const useLeaveScreen = () => {
   const [leaving, setLeaving] = useState(false);
@@ -24,6 +47,7 @@ export const useLeaveScreen = () => {
     leavingRef.current = true;
     setLeaving(true);
     try {
+      await afterNextFrame();
       if ((await action()) === false) {
         leavingRef.current = false;
         setLeaving(false);
