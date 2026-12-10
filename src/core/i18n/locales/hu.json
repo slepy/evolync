@@ -142,6 +142,7 @@
   "emptyNoParticipants": "Még nincsenek résztvevők",
   "emptyNoParticipantsHint": "A tagok itt jelennek meg, amikor visszajeleznek",
   "emptyNoMembersAvailable": "Nincsenek elérhető tagok",
+  "emptyNoSchools": "Nincs elérhető iskola",
   "emptyNoProductsFiltered": "Egy termék sem felel meg a szűrőnek",
   "emptyNoOrdersFiltered": "Egy rendelés sem felel meg a szűrőnek",
 
@@ -298,6 +299,7 @@
   "ordersUnknownVariant": "Ismeretlen változat",
   "ordersCopiedToClipboard": "A terméklista a vágólapra másolva",
   "student": "Tanuló",
+  "school": "Iskola",
   "ordersChooseStudent": "Válassz tanulót",
   "ordersSearchStudents": "Tanulók keresése",
   "ordersNoStudentsFound": "Egy tanuló sem felel meg a keresésnek",

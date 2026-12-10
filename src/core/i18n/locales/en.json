@@ -142,6 +142,7 @@
   "emptyNoParticipants": "No participants yet",
   "emptyNoParticipantsHint": "Members will appear here when they RSVP",
   "emptyNoMembersAvailable": "No members available",
+  "emptyNoSchools": "No schools available",
   "emptyNoProductsFiltered": "No products match the selected filter",
   "emptyNoOrdersFiltered": "No orders match the selected filter",
 
@@ -298,6 +299,7 @@
   "ordersUnknownVariant": "Unknown Variant",
   "ordersCopiedToClipboard": "Products list copied to clipboard",
   "student": "Student",
+  "school": "School",
   "ordersChooseStudent": "Choose a student",
   "ordersSearchStudents": "Search students",
   "ordersNoStudentsFound": "No students match the search",

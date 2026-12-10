@@ -144,6 +144,7 @@
   "emptyNoParticipants": "Brak uczestników",
   "emptyNoParticipantsHint": "Członkowie pojawią się tutaj gdy potwierdzą udział",
   "emptyNoMembersAvailable": "Brak dostępnych członków",
+  "emptyNoSchools": "Brak dostępnych szkół",
   "emptyNoProductsFiltered": "Brak produktów pasujących do filtra",
   "emptyNoOrdersFiltered": "Brak zamówień pasujących do filtra",
 
@@ -304,6 +305,7 @@
   "ordersUnknownVariant": "Nieznany wariant",
   "ordersCopiedToClipboard": "Lista produktów skopiowana do schowka",
   "student": "Uczeń",
+  "school": "Szkoła",
   "ordersChooseStudent": "Wybierz ucznia",
   "ordersSearchStudents": "Szukaj uczniów",
   "ordersNoStudentsFound": "Brak uczniów pasujących do wyszukiwania",

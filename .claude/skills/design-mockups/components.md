@@ -301,7 +301,7 @@ Page glow for the board root (replace `{{GLOW}}` with the context glow): `backgr
 
 ## 4. Radio choice list (`ChoiceList`)
 
-Reference: 10A "Who can see it?", board S section 4. One answer from 2–4 options inside a form. The whole row is the tap target; exactly one row is selected and the form opens with a sensible default already picked. An option that needs more input (Specific school, Selected members) shows its field right below the list once picked (see 10B).
+Reference: 10A "Who can see it?", board S section 4. One answer from 2–4 options inside a form. The whole row is the tap target; exactly one row is selected and the form opens with a sensible default already picked. An option that needs more input shows its field right below the list once picked: Specific school → SCHOOL select field (section 7, sheet 10B2; see 10B1), Selected members → SELECT MEMBERS checkbox list (section 5; see 10B). Never a list card of schools in the form, never a sheet that opens by itself when the option is tapped.
 
 Placeholders: `{{TINT}}` and `{{TINT_RGB}}` = module tint (Events `#FBBF24` / `251,191,36`), `{{FROM}}` / `{{TO}}` / `{{BTN_TEXT}}` = the module's button gradient and text color from the accent table.
 

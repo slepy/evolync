@@ -914,6 +914,22 @@
       "w": 390,
       "x": 5176,
       "y": 18508
+    },
+    "EventEditSchool.dc.html": {
+      "h": 1440,
+      "is_interactive": true,
+      "title": "10B1 · Edit event, Specific school: SCHOOL select field under the choice (like SELECT MEMBERS in 10B; also 11B / 11C)",
+      "w": 390,
+      "x": 4706,
+      "y": 10758
+    },
+    "EventEditSchoolSheet.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "10B2 · School (sheet from SCHOOL in 10B1 / 11B / 11C): tap a row to choose and close, search above 8 schools",
+      "w": 390,
+      "x": 5176,
+      "y": 10758
     }
   },
   "createdOnFiles": {
@@ -1123,6 +1139,8 @@
     "TrainingExtendSheet.dc.html",
     "EventCreate.dc.html",
     "EventEdit.dc.html",
+    "EventEditSchool.dc.html",
+    "EventEditSchoolSheet.dc.html",
     "EventDetails.dc.html",
     "EventParticipants.dc.html",
     "EventParticipantsExams.dc.html",
