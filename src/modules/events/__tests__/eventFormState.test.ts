@@ -7,6 +7,7 @@ import {
   hasEventChanges,
   initialEventForm,
   validateEventForm,
+  withPatch,
   withStartDate,
 } from "../components/eventFormState";
 
@@ -153,5 +154,18 @@ describe("eventDayCount / withStartDate", () => {
     const form = { ...initialEventForm("2099-03-07", TODAY), endDate: "2099-03-09" };
     assert.equal(withStartDate(form, "2099-03-08").endDate, "2099-03-09");
     assert.equal(withStartDate(form, "2099-03-12").endDate, "2099-03-12");
+  });
+});
+
+describe("withPatch", () => {
+  it("keeps a school picked in the same tap that switches the audience to the school", () => {
+    const SCHOOL = "7d3f6a52-3b1e-4c1a-9f0e-2b6f1f7c8a10";
+    const form = { ...initialEventForm(undefined, "2026-12-09"), name: "Camp" };
+    // AudienceChoice: onSchoolChange(id), then onVisibilityChange("school"), both before a re-render.
+    const next = [withPatch({ schoolId: SCHOOL }), withPatch({ visibility: EVENT_VISIBILITY.SCHOOL })]
+      .reduce((f, update) => update(f), form);
+    assert.equal(next.schoolId, SCHOOL);
+    assert.equal(next.visibility, EVENT_VISIBILITY.SCHOOL);
+    assert.ok(validateEventForm(next).ok);
   });
 });

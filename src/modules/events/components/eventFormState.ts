@@ -131,6 +131,15 @@ export const eventDayCount = (startDate: string, endDate: string): number | null
   return Math.round((dayToTimestamp(endDate) - dayToTimestamp(startDate)) / 86_400_000) + 1;
 };
 
+/**
+ * A change as a functional update: changes reported in one tap (a picked
+ * school, then the "school" audience) build on each other instead of each
+ * starting from the same render's form and dropping the previous one.
+ */
+export const withPatch =
+  (patch: Partial<EventFormState>) =>
+  (form: EventFormState): EventFormState => ({ ...form, ...patch });
+
 /** Start moved past the end: the end follows it, keeping the event at least one day. */
 export const withStartDate = (form: EventFormState, startDate: string): EventFormState => ({
   ...form,

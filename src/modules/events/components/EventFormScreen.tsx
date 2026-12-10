@@ -21,6 +21,7 @@ import {
   eventDayCount,
   hasEventChanges,
   validateEventForm,
+  withPatch,
   withStartDate,
   type EventFormErrors,
   type EventFormState,
@@ -74,8 +75,11 @@ export const EventFormScreen: React.FC<EventFormScreenProps> = ({
   const changed = hasEventChanges(form, initial);
   const days = eventDayCount(form.startDate, form.endDate);
 
-  /** Replaces the form and drops the errors of the fields that changed. */
-  const apply = (next: EventFormState, clear: string[]) => {
+  /**
+   * Updates the form from its latest state (several changes in one tap build
+   * on each other) and drops the errors of the fields that changed.
+   */
+  const apply = (next: (form: EventFormState) => EventFormState, clear: string[]) => {
     setForm(next);
     setErrors((e) => {
       const rest = { ...e };
@@ -86,7 +90,7 @@ export const EventFormScreen: React.FC<EventFormScreenProps> = ({
   };
 
   const update = (patch: Partial<EventFormState>, clear: string[] = Object.keys(patch)) =>
-    apply({ ...form, ...patch }, clear);
+    apply(withPatch(patch), clear);
 
   const handleSubmit = async () => {
     if (isSaving) return;
@@ -183,7 +187,7 @@ export const EventFormScreen: React.FC<EventFormScreenProps> = ({
                 value={form.startDate}
                 format={formatShortDay}
                 min={minStart}
-                onChange={(startDate) => apply(withStartDate(form, startDate), ["startDate", "endDate"])}
+                onChange={(startDate) => apply((f) => withStartDate(f, startDate), ["startDate", "endDate"])}
                 accent="events"
                 error={fieldError("startDate")}
                 disabled={isSaving}
