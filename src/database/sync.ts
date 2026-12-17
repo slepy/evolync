@@ -344,6 +344,7 @@ export async function fullResync(beforeReset: () => Promise<void>): Promise<Sync
   }
   isSyncing = true;
   syncPromise = (async (): Promise<SyncResult> => {
+    let markerSet = false;
     try {
       let restoredAt = Date.now();
       let userId = "";
@@ -352,9 +353,6 @@ export async function fullResync(beforeReset: () => Promise<void>): Promise<Sync
           let { data: { session }, error } = await supabase.auth.getSession();
           if (error || !session) throw new Error("No active session");
           userId = session.user.id;
-          // Outside WatermelonDB: survives its reset and an app restart. Scoped
-          // to the account so another account can still sync after sign-out.
-          await AsyncStorage.setItem(RESTORE_PENDING_KEY, userId);
           if ((session.expires_at ?? 0) * 1000 < Date.now() + 60_000) {
             const refreshed = await supabase.auth.refreshSession();
             if (refreshed.error || !refreshed.data.session) throw new Error("Session refresh failed");
@@ -390,6 +388,13 @@ export async function fullResync(beforeReset: () => Promise<void>): Promise<Sync
           await beforeReset();
           const current = await supabase.auth.getSession();
           if (current.data.session?.user.id !== userId) throw new Error("Session changed during restore");
+          // Only from here local data is about to be destroyed, so only now must
+          // a failure force a restore retry. Download/validation/offline failures
+          // above leave local data intact and normal sync keeps working. Outside
+          // WatermelonDB: survives its reset and an app restart; scoped to the
+          // account so another account can still sync after sign-out.
+          await AsyncStorage.setItem(RESTORE_PENDING_KEY, userId);
+          markerSet = true;
         },
         reset: resetLocalDatabase,
         apply: async (snapshot) => {
@@ -404,6 +409,7 @@ export async function fullResync(beforeReset: () => Promise<void>): Promise<Sync
       console.error("[SYNC] Full resync error:", error);
       return {
         success: false,
+        recoveryRequired: markerSet,
         error: error instanceof Error ? error.message : "Unknown error",
         timestamp: Date.now(),
       };

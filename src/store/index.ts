@@ -182,6 +182,7 @@ export const useStore = create<AppState>()((set, get) => ({
     if (!state.user || !state.sync.isOnline || state.sync.isSyncing || isSyncInProgress()) {
       return { success: false, error: t("syncRestoreUnavailable"), timestamp: Date.now() };
     }
+    const wasPending = state.restorePending;
     let ready!: () => void;
     const unmounted = new Promise<void>((resolve) => { ready = resolve; });
     set({ isRestoring: true, restorePending: true, restoreReady: ready });
@@ -217,7 +218,7 @@ export const useStore = create<AppState>()((set, get) => ({
       result = { success: false, error: error instanceof Error ? error.message : String(error), timestamp: Date.now() };
     } finally {
       set((prev) => ({
-        isRestoring: false, restorePending: !result?.success, restoreReady: null, restoreEpoch: prev.restoreEpoch + 1,
+        isRestoring: false, restorePending: result?.success ? false : !!result?.recoveryRequired || wasPending, restoreReady: null, restoreEpoch: prev.restoreEpoch + 1,
         sync: { ...prev.sync, isSyncing: false, lastSyncTime: result?.success ? result.timestamp : null, lastSyncError: result?.success ? null : result?.error ?? "Unknown error" },
       }));
     }

@@ -76,17 +76,39 @@ describe("server-authoritative fullResync", () => {
         assert.equal(prepared, false);
         assert.equal((await database.get("organizations").find("local-only"))._raw._status, "created");
         assert.equal(isSyncInProgress(), false);
+        // Nothing was destroyed, so no recovery is required and the unsent
+        // local changes can still be uploaded by normal sync.
+        assert.equal(result.recoveryRequired, false);
+        assert.equal(pendingStorage.has("@evolync:restorePendingUser"), false);
         if (failure !== "session") {
           let normalRequests = 0;
-          globalThis.fetch = (async () => { normalRequests++; throw new Error("Must not upload"); }) as any;
-          const blocked = await sync();
-          assert.equal(blocked.recoveryRequired, true);
-          assert.equal(normalRequests, 0);
-          assert.equal(pendingStorage.get("@evolync:restorePendingUser"), "owner");
+          globalThis.fetch = (async () => { normalRequests++; throw new Error("offline"); }) as any;
+          const normal = await sync();
+          assert.notEqual(normal.recoveryRequired, true);
+          assert.equal(normalRequests > 0, true);
         }
       } finally { globalThis.fetch = originalFetch; }
     });
   }
+
+  it("a failure after the reset requires recovery and blocks uploads", async () => {
+    const dup = { id: "dup", owner_id: "owner", name: "X", created_at: 1, updated_at: 1, deleted_at: null };
+    globalThis.fetch = (async () => ({ ok: true, json: async () => {
+      const bad = snapshot();
+      (bad.changes.organizations.created as any[]) = [dup, dup];
+      return bad;
+    } })) as any;
+    try {
+      const result = await fullResync(async () => {
+        assert.equal(pendingStorage.has("@evolync:restorePendingUser"), false);
+      });
+      assert.equal(result.success, false);
+      assert.equal(result.recoveryRequired, true);
+      assert.equal(pendingStorage.get("@evolync:restorePendingUser"), "owner");
+      globalThis.fetch = (async () => assert.fail("Must not upload")) as any;
+      assert.equal((await sync()).recoveryRequired, true);
+    } finally { globalThis.fetch = originalFetch; }
+  });
 
   it("a persisted recovery marker blocks sync after restart, before any request", async () => {
     pendingStorage.set("@evolync:restorePendingUser", "owner");
