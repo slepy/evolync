@@ -24,6 +24,25 @@ This document describes how the offline-first synchronization system works in Ev
    - User manually triggers sync
 3. **Conflict Resolution**: "Last write wins" based on `updated_at` timestamp
 
+## Manual deletions and missing members
+
+Use the application's archive/delete flow (a `deleted_at` soft delete), not a
+physical SQL `DELETE`, for synchronized records. Incremental pulls send deleted
+IDs from `deleted_at`; a physically removed row has no deletion marker to send
+to devices. Cascading physical deletes have the same limitation.
+
+The organization push skips and logs payment records, attendance records, event
+participants and orders whose `school_member_id` no longer exists on the server.
+It also skips items whose order is missing. Parent lookups include soft-deleted
+rows and run after parent pushes, so freshly pushed members/orders still work.
+Lookup failures fail the sync rather than treating all parents as missing.
+
+This prevents orphan foreign-key errors from blocking unrelated changes, but is
+not recovery of hard-deleted data: skipped changes are acknowledged by sync and
+are not stored remotely, and stale local rows are not removed by this guard.
+Do not reset a device with unsent data to repair a manual deletion. Recovery of
+physically deleted records requires a separate, reviewed data repair/backup.
+
 ## Files Structure
 
 ```
