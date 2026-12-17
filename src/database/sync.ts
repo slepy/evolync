@@ -2,6 +2,7 @@ import { synchronize } from "@nozbe/watermelondb/sync";
 import { database, resetLocalDatabase } from "./index";
 import { resendPendingJoinRequestsOnce } from "./resendJoinRequests";
 import { withVariantProducts } from "./pushVariantProducts";
+import { restoreSnapshot, validateRestoreSnapshot } from "./restoreSnapshot";
 
 // Import supabase using require to avoid Metro bundler issues
 const { supabase } = require("@/config/supabase");
@@ -319,33 +320,86 @@ export function shouldSync(
 }
 
 /**
- * Performs a full resync by clearing all local data first, then pulling fresh from server.
- * Use this when local data is corrupted or duplicates have appeared.
+ * Server-authoritative restore: download and validate first, then unmount
+ * observers through beforeReset, clear WatermelonDB and import without a push.
+ * Auth/SecureStore is not reset. Never call while database screens are mounted.
  *
- * WARNING: This will delete ALL local data. Any unsynced changes will be lost.
- *
- * @returns Promise<SyncResult> - Result of sync operation
+ * WARNING: All local-only data and unsent changes are intentionally discarded.
+ * An import/storage failure after reset may require another restore.
  */
-export async function fullResync(): Promise<SyncResult> {
-  console.log("[SYNC] Starting full resync - clearing local database...");
-
+export async function fullResync(beforeReset: () => Promise<void>): Promise<SyncResult> {
+  // Reserve the same lock as normal sync BEFORE the first await. Never push
+  // pending device changes as part of a server-authoritative restore.
+  if (isSyncing) {
+    return { success: false, error: "Sync already in progress", timestamp: Date.now() };
+  }
+  isSyncing = true;
+  syncPromise = (async (): Promise<SyncResult> => {
+    try {
+      let restoredAt = Date.now();
+      let userId = "";
+      await restoreSnapshot({
+        download: async () => {
+          let { data: { session }, error } = await supabase.auth.getSession();
+          if (error || !session) throw new Error("No active session");
+          userId = session.user.id;
+          if ((session.expires_at ?? 0) * 1000 < Date.now() + 60_000) {
+            const refreshed = await supabase.auth.refreshSession();
+            if (refreshed.error || !refreshed.data.session) throw new Error("Session refresh failed");
+            session = refreshed.data.session;
+          }
+          const controller = new AbortController();
+          const timeout = setTimeout(() => controller.abort(), 60_000);
+          try {
+            const response = await fetch(`${SUPABASE_URL}/functions/v1/sync`, {
+              method: "POST",
+              signal: controller.signal,
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${session.access_token}`,
+                apikey: SUPABASE_ANON_KEY!,
+              },
+              body: JSON.stringify({ changes: {}, lastPulledAt: 0, fullMemberPull: true }),
+            });
+            if (!response.ok) throw new Error(`Snapshot download failed (${response.status}): ${await response.text()}`);
+            const snapshot = validateRestoreSnapshot(await response.json());
+            if (Object.keys(snapshot.changes).some((table) => !database.schema.tables[table])) {
+              throw new Error("Server snapshot contains an unsupported table; update the app first");
+            }
+            return snapshot;
+          } finally {
+            clearTimeout(timeout);
+          }
+        },
+        prepare: async () => {
+          const { data: { session } } = await supabase.auth.getSession();
+          if (session?.user.id !== userId) throw new Error("Session changed during restore");
+          // The caller unmounts database observers and blocks editing first.
+          await beforeReset();
+          const current = await supabase.auth.getSession();
+          if (current.data.session?.user.id !== userId) throw new Error("Session changed during restore");
+        },
+        reset: resetLocalDatabase,
+        apply: async (snapshot) => {
+          await synchronize({ database, pullChanges: async () => snapshot });
+          restoredAt = snapshot.timestamp;
+          await database.localStorage.set(FULL_MEMBER_PULL_KEY, true);
+        },
+      });
+      return { success: true, timestamp: restoredAt };
+    } catch (error) {
+      console.error("[SYNC] Full resync error:", error);
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : "Unknown error",
+        timestamp: Date.now(),
+      };
+    }
+  })();
   try {
-    // Step 1: Clear all local data
-    await resetLocalDatabase();
-    console.log("[SYNC] Local database cleared, pulling fresh data...");
-
-    // Step 2: Perform sync to pull fresh data from server
-    // Since lastPulledAt is now 0, all records will be pulled as "created"
-    return await sync();
-  } catch (error) {
-    console.error("[SYNC] Full resync error:", error);
-
-    const errorMessage =
-      error instanceof Error ? error.message : "Unknown error";
-    return {
-      success: false,
-      error: `Full resync failed: ${errorMessage}`,
-      timestamp: Date.now(),
-    };
+    return await syncPromise;
+  } finally {
+    isSyncing = false;
+    syncPromise = null;
   }
 }

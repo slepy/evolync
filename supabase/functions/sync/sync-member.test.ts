@@ -104,6 +104,23 @@ const ownerSync = (tables: Record<string, Row[]>, extra: Record<string, unknown>
     ...extra,
   } as any);
 
+Deno.test("a full restore without memberships still pulls the user's private notebook and tags", async () => {
+  const { changes } = await syncUser({
+    supabaseClient: tableClient({
+      techniques: [
+        { id: "mine", user_id: "me", ...stamps(OLD) },
+        { id: "foreign", user_id: "other", ...stamps(OLD) },
+      ],
+      tags: [{ id: "my-tag", user_id: "me", ...stamps(OLD) }],
+    }),
+    userId: "me", lastPulledAt: 0, changes: {}, fullMemberPull: true,
+  } as any);
+  assertEquals(ids(changes.techniques), ["mine"]);
+  assertEquals(ids(changes.tags), ["my-tag"]);
+  assertEquals(changes.school_members, { created: [], updated: [], deleted: [] });
+  assertEquals(changes.organizations, { created: [], updated: [], deleted: [] });
+});
+
 Deno.test("an owner also pulls their own payment in a school of another organization", async () => {
   const { changes } = await ownerSync(ownerWhoTrainsElsewhere());
 

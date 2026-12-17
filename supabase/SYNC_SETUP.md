@@ -43,6 +43,30 @@ are not stored remotely, and stale local rows are not removed by this guard.
 Do not reset a device with unsent data to repair a manual deletion. Recovery of
 physically deleted records requires a separate, reviewed data repair/backup.
 
+## Server-authoritative device restore
+
+Hold the Sync pill for 800 ms, then confirm **Replace local data**. This is a
+destructive recovery option: local-only records and unsent edits are discarded.
+A normal tap still performs the usual two-way sync.
+
+- Requires an authenticated, online device and no running sync.
+- Locks synchronization and blocks editing with the launch screen.
+- Downloads and validates a full snapshot with an empty push first (60 s timeout).
+  Network, HTTP, session or validation errors before replacement leave local data intact.
+- Unmounts database observers before resetting WatermelonDB and sync metadata.
+- Imports the downloaded snapshot without a push; server values win, including
+  organization data. Auth tokens, the session and device preferences are not cleared.
+- Refreshes organization/membership navigation caches and returns to the dashboard.
+- A storage/import error after the reset is not rolled back; retry recovery/sync.
+
+Deploy the updated `sync` Edge Function with the app: users without school
+memberships must still receive their private notebook and tags. The app rejects
+incomplete notifications-only snapshots rather than clearing local data for them.
+
+Manual native QA: cancel the confirmation; restore with unsent edits; verify the
+session survives; test offline/download failure; restore from a removed member's
+details screen; verify a school-less account retains its private notebook.
+
 ## Files Structure
 
 ```

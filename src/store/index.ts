@@ -92,6 +92,10 @@ interface AppState {
   setSyncState: (state: Partial<SyncState>) => void;
   performSync: (force?: boolean) => Promise<any>;
   resetAndSync: () => Promise<any>;
+  restoreFromServer: () => Promise<any>;
+  isRestoring: boolean;
+  restoreReady: (() => void) | null;
+  restoreEpoch: number;
 
   // Auth Actions
   setUser: (user: User | null) => void;
@@ -109,7 +113,7 @@ interface AppState {
 // ============================================================================
 
 import { resetLocalDatabaseExceptOrganizations } from "@/database";
-import { shouldSync, sync } from "@/database/sync";
+import { fullResync, isSyncInProgress, shouldSync, sync, type SyncResult } from "@/database/sync";
 
 const LAST_SYNC_KEY = "@evolync:lastSync";
 const AUTO_SYNC_INTERVAL = 5; // minutes
@@ -166,6 +170,56 @@ export const useStore = create<AppState>()((set, get) => ({
     set((prev) => ({
       sync: { ...prev.sync, ...state },
     }));
+  },
+
+  isRestoring: false,
+  restoreReady: null,
+  restoreEpoch: 0,
+  restoreFromServer: async () => {
+    const state = get();
+    if (!state.user || !state.sync.isOnline || state.sync.isSyncing || isSyncInProgress()) {
+      return { success: false, error: t("syncRestoreUnavailable"), timestamp: Date.now() };
+    }
+    let ready!: () => void;
+    const unmounted = new Promise<void>((resolve) => { ready = resolve; });
+    set({ isRestoring: true, restoreReady: ready });
+    set((prev) => ({ sync: { ...prev.sync, isSyncing: true, lastSyncError: null } }));
+    let result: SyncResult | undefined;
+    try {
+      result = await fullResync(() => unmounted);
+      if (result.success) {
+        // Refresh navigation context too; never keep a removed membership or
+        // a stale organization from the pre-reset Zustand/SecureStore cache.
+        const { database } = require("@/database");
+        const { Q } = require("@nozbe/watermelondb");
+        const orgs = await database.get("organizations").query(Q.where("owner_id", state.user.id), Q.where("deleted_at", null)).fetch();
+        const schools = await database.get("schools").query(Q.where("deleted_at", null)).fetch();
+        const members = await database.get("school_members").query(Q.where("user_id", state.user.id), Q.where("status", "active"), Q.where("deleted_at", null)).fetch();
+        const organization = orgs[0] ? { id: orgs[0].id, owner_id: state.user.id, name: orgs[0].name } : null;
+        const schoolMemberships: SchoolMembership[] = members.flatMap((member: any) => {
+          const school = schools.find((s: any) => s.id === member.schoolId);
+          return school ? [{ memberId: member.id, schoolId: school.id, organizationId: school.organizationId }] : [];
+        });
+        const activeMembershipId = schoolMemberships.find((m) => m.memberId === state.activeMembershipId)?.memberId ?? schoolMemberships[0]?.memberId ?? null;
+        set({ organization, schoolMemberships, activeMembershipId });
+        const { safeStorageSet, safeStorageDelete } = require("@/modules/auth/services/secureStorage");
+        await Promise.all([
+          organization ? safeStorageSet("organization", JSON.stringify(organization)) : safeStorageDelete("organization"),
+          safeStorageSet("schoolMemberships", JSON.stringify(schoolMemberships)),
+          activeMembershipId ? safeStorageSet("activeMembershipId", activeMembershipId) : safeStorageDelete("activeMembershipId"),
+        ]);
+        const AsyncStorage = require("@react-native-async-storage/async-storage").default;
+        await AsyncStorage.setItem(LAST_SYNC_KEY, String(result.timestamp));
+      }
+    } catch (error) {
+      result = { success: false, error: error instanceof Error ? error.message : String(error), timestamp: Date.now() };
+    } finally {
+      set((prev) => ({
+        isRestoring: false, restoreReady: null, restoreEpoch: prev.restoreEpoch + 1,
+        sync: { ...prev.sync, isSyncing: false, lastSyncTime: result?.success ? result.timestamp : null, lastSyncError: result?.success ? null : result?.error ?? "Unknown error" },
+      }));
+    }
+    return result;
   },
 
   // Sync action
