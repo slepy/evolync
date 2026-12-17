@@ -22,7 +22,8 @@ import {
   Manrope_700Bold,
   Manrope_800ExtraBold,
 } from "@expo-google-fonts/manrope";
-import { Stack } from "expo-router";
+import { router, Stack } from "expo-router";
+import { useStore } from "@/store";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
@@ -114,6 +115,19 @@ function LaunchRoot({ updating }: { updating: boolean }) {
 }
 
 function RootLayoutNav() {
+  const restoring = useStore((s) => s.isRestoring);
+  const ready = useStore((s) => s.restoreReady);
+  const epoch = useStore((s) => s.restoreEpoch);
+  useEffect(() => {
+    // Passive effect runs after the previous screen tree and its database
+    // observers have unmounted. Only then may unsafeResetDatabase run.
+    if (restoring) ready?.();
+    else if (epoch > 0) router.replace("/");
+  }, [restoring, ready, epoch]);
+  return restoring ? <LaunchRoot updating={false} /> : <ActiveRootLayoutNav key={epoch} />;
+}
+
+function ActiveRootLayoutNav() {
   useSyncStore({ autoSyncOnline: true, autoSyncOnForeground: true });
   useOwnMembershipsWatcher();
 

@@ -20,7 +20,7 @@ function recordingClient(writes: string[], missing: string[] = []) {
             ? { id: "org1" }
             : calls.includes("update") && id && !missing.includes(id)
             ? [{ id }]
-            : ["products", "school_members"].includes(table) && calls.includes("select") && !calls.includes("update") && ids
+            : ["products", "school_members", "orders", "payment_cycles"].includes(table) && calls.includes("select") && !calls.includes("update") && ids
             ? ids.filter(stored).map((i) => ({ id: i }))
             : [];
           return (resolve: (value: unknown) => void) => resolve({ data, error: null });
@@ -116,6 +116,60 @@ Deno.test("a new variant whose product is neither pushed nor stored is skipped, 
     writes.filter((w) => w.includes(" product")),
     ["upsert products new", "upsert product_variants new-m,kept-m"],
   );
+});
+
+for (const table of ["payment_records", "attendance_records", "orders"]) {
+  Deno.test(`${table}: a hard-deleted member does not block created or updated rows of other members`, async () => {
+    const writes: string[] = [];
+    const row = (id: string, member: string) => ({
+      id, school_id: "s1", school_member_id: member, payment_cycle_id: "cycle",
+    });
+    await syncOrganization({
+      supabaseClient: recordingClient(writes, ["gone-member", "new-member"]),
+      userId: "owner",
+      lastPulledAt: 0,
+      changes: {
+        schools: { created: [{ id: "s1", organization_id: "org1" }], updated: [], deleted: [] },
+        school_members: { created: [{ id: "new-member", school_id: "s1" }], updated: [], deleted: [] },
+        [table]: {
+          created: [row("fresh", "new-member"), row("kept", "member"), row("orphan", "gone-member")],
+          updated: [row("edited", "member"), { ...row("orphan-edit", "gone-member"), deleted_at: 1 }],
+          deleted: [],
+        },
+      },
+    } as any);
+    assertEquals(writes.filter((w) => w.includes(` ${table}`)), [
+      `update ${table}`, `upsert ${table} fresh,kept`,
+    ]);
+  });
+}
+
+Deno.test("items of an order skipped for a missing member do not block the push", async () => {
+  const writes: string[] = [];
+  await syncOrganization({
+    supabaseClient: recordingClient(writes, ["gone-member", "lost-order", "lost-edit"]),
+    userId: "owner",
+    lastPulledAt: 0,
+    changes: {
+      schools: { created: [{ id: "s1", organization_id: "org1" }], updated: [], deleted: [] },
+      orders: {
+        created: [
+          { id: "good-order", school_id: "s1", school_member_id: "member" },
+          { id: "lost-order", school_id: "s1", school_member_id: "gone-member" },
+        ],
+        updated: [{ id: "lost-edit", school_id: "s1", school_member_id: "gone-member" }],
+        deleted: [],
+      },
+      order_items: {
+        created: [{ id: "good-item", order_id: "good-order" }, { id: "lost-item", order_id: "lost-order" }],
+        updated: [{ id: "lost-item-edit", order_id: "lost-edit", deleted_at: 1 }],
+        deleted: [],
+      },
+    },
+  } as any);
+  assertEquals(writes.filter((w) => w.includes(" orders") || w.includes(" order_items")), [
+    "upsert orders good-order", "upsert order_items good-item",
+  ]);
 });
 
 Deno.test("a participant whose member is neither pushed nor stored is skipped, not failing the push", async () => {

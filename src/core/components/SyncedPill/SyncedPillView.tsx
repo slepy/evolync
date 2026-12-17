@@ -1,3 +1,5 @@
+import { useRef } from "react";
+import { Pressable } from "react-native";
 import { danger, neutral } from "@/core/theme/tokens";
 import { AlertTriangle, Check, CloudOff, RefreshCw, type LucideIcon } from "lucide-react-native";
 import { Text, XStack } from "tamagui";
@@ -7,6 +9,7 @@ export interface SyncedPillViewProps {
   status: SyncPillStatus;
   /** Tap to sync now; ignored while syncing. */
   onPress?: () => void;
+  onLongPress?: () => void;
 }
 
 export const LABEL_KEY: Record<SyncPillStatus, string> = {
@@ -28,7 +31,8 @@ export const ICON: Record<SyncPillStatus, LucideIcon> = {
  * check + "Sync" (same word in every language) when synced, muted while
  * syncing or offline, red after a failed sync.
  */
-export function SyncedPillView({ status, onPress }: SyncedPillViewProps) {
+export function SyncedPillView({ status, onPress, onLongPress }: SyncedPillViewProps) {
+  const longPressed = useRef(false);
   const label = t(LABEL_KEY[status]);
   const fg =
     status === "synced"
@@ -52,28 +56,42 @@ export function SyncedPillView({ status, onPress }: SyncedPillViewProps) {
   const pressable = onPress && status !== "syncing";
 
   return (
-    <XStack
+    <Pressable
       role={pressable ? "button" : undefined}
       aria-label={label}
-      onPress={pressable ? onPress : undefined}
-      pressStyle={pressable ? { opacity: 0.8 } : undefined}
+      onPressIn={() => { longPressed.current = false; }}
+      onPress={pressable ? () => { if (!longPressed.current) onPress?.(); } : undefined}
+      onLongPress={pressable && onLongPress ? () => {
+        longPressed.current = true;
+        onLongPress();
+      } : undefined}
+      delayLongPress={800}
+      accessibilityHint={onLongPress ? t("syncRestoreHint") : undefined}
+      accessibilityActions={pressable && onLongPress ? [{ name: "longpress", label: t("syncRestoreTitle") }] : undefined}
+      onAccessibilityAction={(event) => {
+        if (pressable && event.nativeEvent.actionName === "longpress") onLongPress?.();
+      }}
+      style={({ pressed }) => ({ opacity: pressed && pressable ? 0.8 : 1, flexShrink: 0 })}
       hitSlop={7}
-      flexShrink={0}
-      alignItems="center"
-      gap={5}
-      height={30}
-      paddingHorizontal={12}
-      borderRadius={15}
-      backgroundColor={bg}
     >
-      <Icon
-        size={14}
-        color={iconColor}
-        strokeWidth={status === "synced" ? 3 : 2.4}
-      />
-      <Text fontSize={12} fontWeight="700" color={fg} numberOfLines={1}>
-        {label}
-      </Text>
-    </XStack>
+      <XStack
+        flexShrink={0}
+        alignItems="center"
+        gap={5}
+        height={30}
+        paddingHorizontal={12}
+        borderRadius={15}
+        backgroundColor={bg}
+      >
+        <Icon
+          size={14}
+          color={iconColor}
+          strokeWidth={status === "synced" ? 3 : 2.4}
+        />
+        <Text fontSize={12} fontWeight="700" color={fg} numberOfLines={1}>
+          {label}
+        </Text>
+      </XStack>
+    </Pressable>
   );
 }

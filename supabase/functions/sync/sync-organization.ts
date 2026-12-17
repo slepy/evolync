@@ -94,11 +94,19 @@ export async function syncOrganization(ctx: SyncContext): Promise<SyncPullChange
       ));
     }
 
-    // A participant of a member the server doesn't hold (soft-deleted on the
-    // device when an event's audience was narrowed, then pushed as an update).
-    if (tableName === "event_participants") {
+    // A manual hard delete of a member can leave pending dependent rows on
+    // devices. Do not let their foreign keys block unrelated changes forever.
+    // Members are pushed first, so freshly pushed members are already present.
+    if (["event_participants", "payment_records", "attendance_records", "orders"].includes(tableName)) {
       ({ created, updated } = await withoutOrphans(
         supabaseClient, tableName, "school_member_id", "school_members", created, updated,
+      ));
+    }
+
+    // An order skipped above must not leave its items blocking the same push.
+    if (tableName === "order_items") {
+      ({ created, updated } = await withoutOrphans(
+        supabaseClient, tableName, "order_id", "orders", created, updated,
       ));
     }
 
@@ -587,8 +595,8 @@ async function existingIds(
  * server. The parent table is pushed before them, so a parent the device
  * still holds is already stored: neither side holds it, the row can never be
  * stored and its foreign key error would block every later sync of the
- * device. Skipped and logged instead (product variants of a lost product;
- * event participants of a member the server no longer holds).
+ * device. Skipped and logged instead (variants of a lost product, dependent
+ * rows of a missing member, or items of a missing order).
  */
 async function withoutOrphans(
   supabaseClient: any,

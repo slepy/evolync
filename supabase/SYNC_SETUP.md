@@ -24,6 +24,63 @@ This document describes how the offline-first synchronization system works in Ev
    - User manually triggers sync
 3. **Conflict Resolution**: "Last write wins" based on `updated_at` timestamp
 
+## Manual deletions and missing members
+
+Use the application's archive/delete flow (a `deleted_at` soft delete), not a
+physical SQL `DELETE`, for synchronized records. Incremental pulls send deleted
+IDs from `deleted_at`; a physically removed row has no deletion marker to send
+to devices. Cascading physical deletes have the same limitation.
+
+The organization push skips and logs payment records, attendance records, event
+participants and orders whose `school_member_id` no longer exists on the server.
+It also skips items whose order is missing. Parent lookups include soft-deleted
+rows and run after parent pushes, so freshly pushed members/orders still work.
+Lookup failures fail the sync rather than treating all parents as missing.
+
+This prevents orphan foreign-key errors from blocking unrelated changes, but is
+not recovery of hard-deleted data: skipped changes are acknowledged by sync and
+are not stored remotely, and stale local rows are not removed by this guard.
+Do not reset a device with unsent data to repair a manual deletion. Recovery of
+physically deleted records requires a separate, reviewed data repair/backup.
+
+## Server-authoritative device restore
+
+Hold the Sync pill for 800 ms, then confirm **Replace local data**. This is a
+destructive recovery option: local-only records and unsent edits are discarded.
+A normal tap still performs the usual two-way sync.
+
+- Requires an authenticated, online device and no running sync.
+- Locks synchronization and blocks editing with the launch screen.
+- Downloads and validates a full snapshot with an empty push first (60 s timeout).
+  A dedicated read-only server client pages every collection query in stable ID
+  order, uses exact counts (including when the server row cap is lower than the
+  page size), and rejects query errors, missing counts, duplicate IDs or changing
+  counts. Only a completed strict read returns `restoreSnapshotVersion: 1`.
+  Network, HTTP, session or validation errors before replacement leave local data intact.
+- Unmounts database observers before resetting WatermelonDB and sync metadata.
+- Imports the downloaded snapshot without a push; server values win, including
+  organization data. Auth tokens, the session and device preferences are not cleared.
+- Refreshes organization/membership navigation caches and returns to the dashboard.
+- A storage/import error after the reset is not rolled back; retry recovery.
+- A restore that failed or was interrupted after local data was about to be
+  replaced (marker is written just before the reset) pauses normal two-way sync
+  (including forced sync) until an explicit restore retry succeeds. An account-scoped marker in
+  AsyncStorage survives app restarts and Watermelon resets; it is removed only
+  after a successful import. Another signed-in account is not blocked by it.
+  When recovery is pending, tapping Sync offers the restore confirmation again;
+  it never silently switches back to uploading the old local changes. A failure
+  before that point (offline, HTTP error, invalid snapshot) leaves local data
+  and normal sync untouched.
+
+Deploy the updated `sync` Edge Function with the app: users without school
+memberships must still receive their private notebook and tags. The app requires
+`restoreSnapshotVersion: 1`; responses from older/non-strict backends are rejected
+rather than clearing local data for an unverified or partial snapshot.
+
+Manual native QA: cancel the confirmation; restore with unsent edits; verify the
+session survives; test offline/download failure; restore from a removed member's
+details screen; verify a school-less account retains its private notebook.
+
 ## Files Structure
 
 ```

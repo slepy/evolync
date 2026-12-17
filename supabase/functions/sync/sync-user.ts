@@ -79,14 +79,8 @@ export async function syncUser(ctx: SyncContext): Promise<SyncPullChanges> {
     `[SYNC:USER] User ${userId} memberships after PUSH: ${JSON.stringify(memberships)}`,
   );
 
-  // If user has no schools, return empty changes
-  if (memberships.length === 0) {
-    console.log(`[SYNC:USER] User ${userId} has no schools, returning notifications only`);
-    return {
-      changes: await pullNotificationsChanges(ctx),
-      timestamp: pullTimestamp,
-    };
-  }
+  // Even without a school, users must receive their private notebook/tags.
+  // In particular, a full device restore must not silently lose those rows.
 
   // ===========================================================================
   // PULL: Member schools and the user's own rows there
@@ -104,6 +98,7 @@ export async function syncUser(ctx: SyncContext): Promise<SyncPullChanges> {
   );
 
   // Users don't sync these tables (organization-owner only)
+  pullChanges.school_members ??= { created: [], updated: [], deleted: [] };
   pullChanges.organizations = { created: [], updated: [], deleted: [] };
   pullChanges.organization_gradings = { created: [], updated: [], deleted: [] };
   pullChanges.school_invites = { created: [], updated: [], deleted: [] };
