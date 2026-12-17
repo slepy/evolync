@@ -373,8 +373,9 @@ export async function fullResync(beforeReset: () => Promise<void>): Promise<Sync
             });
             if (!response.ok) throw new Error(`Snapshot download failed (${response.status}): ${await response.text()}`);
             const snapshot = validateRestoreSnapshot(await response.json());
-            if (Object.keys(snapshot.changes).some((table) => !database.schema.tables[table])) {
-              throw new Error("Server snapshot contains an unsupported table; update the app first");
+            const unsupported = Object.keys(snapshot.changes).filter((table) => !database.schema.tables[table]);
+            if (unsupported.length > 0) {
+              throw new Error(`Server snapshot contains an unsupported table (${unsupported.join(", ")}); update the app first`);
             }
             return snapshot;
           } finally {
