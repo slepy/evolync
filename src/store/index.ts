@@ -94,6 +94,7 @@ interface AppState {
   resetAndSync: () => Promise<any>;
   restoreFromServer: () => Promise<any>;
   isRestoring: boolean;
+  restorePending: boolean;
   restoreReady: (() => void) | null;
   restoreEpoch: number;
 
@@ -173,6 +174,7 @@ export const useStore = create<AppState>()((set, get) => ({
   },
 
   isRestoring: false,
+  restorePending: false,
   restoreReady: null,
   restoreEpoch: 0,
   restoreFromServer: async () => {
@@ -182,7 +184,7 @@ export const useStore = create<AppState>()((set, get) => ({
     }
     let ready!: () => void;
     const unmounted = new Promise<void>((resolve) => { ready = resolve; });
-    set({ isRestoring: true, restoreReady: ready });
+    set({ isRestoring: true, restorePending: true, restoreReady: ready });
     set((prev) => ({ sync: { ...prev.sync, isSyncing: true, lastSyncError: null } }));
     let result: SyncResult | undefined;
     try {
@@ -215,7 +217,7 @@ export const useStore = create<AppState>()((set, get) => ({
       result = { success: false, error: error instanceof Error ? error.message : String(error), timestamp: Date.now() };
     } finally {
       set((prev) => ({
-        isRestoring: false, restoreReady: null, restoreEpoch: prev.restoreEpoch + 1,
+        isRestoring: false, restorePending: !result?.success, restoreReady: null, restoreEpoch: prev.restoreEpoch + 1,
         sync: { ...prev.sync, isSyncing: false, lastSyncTime: result?.success ? result.timestamp : null, lastSyncError: result?.success ? null : result?.error ?? "Unknown error" },
       }));
     }
@@ -225,6 +227,10 @@ export const useStore = create<AppState>()((set, get) => ({
   // Sync action
   performSync: async (force = false) => {
     const state = get();
+
+    if (state.restorePending) {
+      return { success: false, recoveryRequired: true, error: t("syncRestorePending"), timestamp: Date.now() };
+    }
 
     // Check if sync is needed
     if (!force && !shouldSync(state.sync.lastSyncTime, AUTO_SYNC_INTERVAL)) {
@@ -254,6 +260,7 @@ export const useStore = create<AppState>()((set, get) => ({
 
     try {
       const result = await sync();
+      if (result.recoveryRequired) set({ restorePending: true });
 
       if (result.success) {
         const AsyncStorage =
@@ -470,7 +477,7 @@ export const useStore = create<AppState>()((set, get) => ({
   },
 
   // Auth actions
-  setUser: (user) => set({ user, isAuthenticated: !!user }),
+  setUser: (user) => set((prev) => ({ user, isAuthenticated: !!user, restorePending: prev.user?.id === user?.id && prev.restorePending })),
   setSession: (session) => set({ session }),
   setLoading: (isLoading) => set({ isLoading }),
   setError: (error) => set({ error }),

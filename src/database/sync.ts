@@ -6,6 +6,8 @@ import { restoreSnapshot, validateRestoreSnapshot } from "./restoreSnapshot";
 
 // Import supabase using require to avoid Metro bundler issues
 const { supabase } = require("@/config/supabase");
+const AsyncStorage = require("@react-native-async-storage/async-storage").default;
+const RESTORE_PENDING_KEY = "@evolync:restorePendingUser";
 
 // Get Supabase config for API calls
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL;
@@ -40,6 +42,7 @@ if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
 export interface SyncResult {
   success: boolean;
   error?: string;
+  recoveryRequired?: boolean;
   timestamp: number;
 }
 
@@ -110,6 +113,12 @@ async function performSync(options: SyncOptions = {}): Promise<SyncResult> {
         error: "No active session",
         timestamp: Date.now(),
       };
+    }
+
+    // A failed/interrupted server-authoritative restore must never silently
+    // fall back to uploading the local changes the user chose to discard.
+    if (await AsyncStorage.getItem(RESTORE_PENDING_KEY) === session.user.id) {
+      return { success: false, recoveryRequired: true, error: t("syncRestorePending"), timestamp: Date.now() };
     }
 
     // Refresh token if it has expired or is about to expire (within 60 seconds)
@@ -343,6 +352,9 @@ export async function fullResync(beforeReset: () => Promise<void>): Promise<Sync
           let { data: { session }, error } = await supabase.auth.getSession();
           if (error || !session) throw new Error("No active session");
           userId = session.user.id;
+          // Outside WatermelonDB: survives its reset and an app restart. Scoped
+          // to the account so another account can still sync after sign-out.
+          await AsyncStorage.setItem(RESTORE_PENDING_KEY, userId);
           if ((session.expires_at ?? 0) * 1000 < Date.now() + 60_000) {
             const refreshed = await supabase.auth.refreshSession();
             if (refreshed.error || !refreshed.data.session) throw new Error("Session refresh failed");
@@ -384,6 +396,7 @@ export async function fullResync(beforeReset: () => Promise<void>): Promise<Sync
           await synchronize({ database, pullChanges: async () => snapshot });
           restoredAt = snapshot.timestamp;
           await database.localStorage.set(FULL_MEMBER_PULL_KEY, true);
+          await AsyncStorage.removeItem(RESTORE_PENDING_KEY);
         },
       });
       return { success: true, timestamp: restoredAt };

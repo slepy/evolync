@@ -5,6 +5,13 @@ import { database } from "@/database";
 const session = { user: { id: "owner" }, access_token: "token", expires_at: 9_999_999_999 };
 let activeSession: typeof session | null = session;
 let signOutCalls = 0;
+const pendingStorage = new Map<string, string>();
+const storagePath = require.resolve("@react-native-async-storage/async-storage");
+require.cache[storagePath] = { id: storagePath, filename: storagePath, loaded: true, exports: { default: {
+  getItem: async (key: string) => pendingStorage.get(key) ?? null,
+  setItem: async (key: string, value: string) => { pendingStorage.set(key, value); },
+  removeItem: async (key: string) => { pendingStorage.delete(key); },
+} } } as any;
 const configPath = require.resolve("@/config/supabase");
 require.cache[configPath] = { id: configPath, filename: configPath, loaded: true, exports: {
   supabase: { auth: {
@@ -23,6 +30,7 @@ const originalFetch = globalThis.fetch;
 describe("server-authoritative fullResync", () => {
   beforeEach(async () => {
     activeSession = session;
+    pendingStorage.clear();
     signOutCalls = 0;
     await database.write(async () => {
       await database.unsafeResetDatabase();
@@ -49,6 +57,7 @@ describe("server-authoritative fullResync", () => {
       assert.deepEqual(requests, [{ changes: {}, lastPulledAt: 0, fullMemberPull: true, restoreSnapshot: true }]);
       assert.equal(activeSession, session);
       assert.equal(signOutCalls, 0);
+      assert.equal(pendingStorage.has("@evolync:restorePendingUser"), false);
       assert.equal(isSyncInProgress(), false);
     } finally { globalThis.fetch = originalFetch; }
   });
@@ -67,9 +76,29 @@ describe("server-authoritative fullResync", () => {
         assert.equal(prepared, false);
         assert.equal((await database.get("organizations").find("local-only"))._raw._status, "created");
         assert.equal(isSyncInProgress(), false);
+        if (failure !== "session") {
+          let normalRequests = 0;
+          globalThis.fetch = (async () => { normalRequests++; throw new Error("Must not upload"); }) as any;
+          const blocked = await sync();
+          assert.equal(blocked.recoveryRequired, true);
+          assert.equal(normalRequests, 0);
+          assert.equal(pendingStorage.get("@evolync:restorePendingUser"), "owner");
+        }
       } finally { globalThis.fetch = originalFetch; }
     });
   }
+
+  it("a persisted recovery marker blocks sync after restart, before any request", async () => {
+    pendingStorage.set("@evolync:restorePendingUser", "owner");
+    globalThis.fetch = (async () => assert.fail("No network requests during pending restore")) as any;
+    try {
+      assert.equal((await sync()).recoveryRequired, true);
+      // A successful explicit retry clears the marker.
+      globalThis.fetch = (async () => ({ ok: true, json: async () => snapshot() })) as any;
+      assert.equal((await fullResync(async () => {})).success, true);
+      assert.equal(pendingStorage.has("@evolync:restorePendingUser"), false);
+    } finally { globalThis.fetch = originalFetch; }
+  });
 
   it("waits for screen cleanup before resetting local data", async () => {
     let release!: () => void;

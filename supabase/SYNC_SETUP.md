@@ -61,7 +61,13 @@ A normal tap still performs the usual two-way sync.
 - Imports the downloaded snapshot without a push; server values win, including
   organization data. Auth tokens, the session and device preferences are not cleared.
 - Refreshes organization/membership navigation caches and returns to the dashboard.
-- A storage/import error after the reset is not rolled back; retry recovery/sync.
+- A storage/import error after the reset is not rolled back; retry recovery.
+- A failed or interrupted restore pauses normal two-way sync (including forced
+  sync) until an explicit restore retry succeeds. An account-scoped marker in
+  AsyncStorage survives app restarts and Watermelon resets; it is removed only
+  after a successful import. Another signed-in account is not blocked by it.
+  When recovery is pending, tapping Sync offers the restore confirmation again;
+  it never silently switches back to uploading the old local changes.
 
 Deploy the updated `sync` Edge Function with the app: users without school
 memberships must still receive their private notebook and tags. The app requires
