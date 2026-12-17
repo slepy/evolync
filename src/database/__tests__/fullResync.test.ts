@@ -14,7 +14,7 @@ require.cache[configPath] = { id: configPath, filename: configPath, loaded: true
 } } as any;
 const { fullResync, sync, isSyncInProgress } = require("../sync") as typeof import("../sync");
 const empty = () => ({ created: [], updated: [], deleted: [] });
-const snapshot = () => ({ timestamp: 1000, changes: {
+const snapshot = () => ({ restoreSnapshotVersion: 1, timestamp: 1000, changes: {
   organizations: { ...empty(), created: [{ id: "server", owner_id: "owner", name: "Server", created_at: 1, updated_at: 1, deleted_at: null }] },
   school_members: empty(),
 } });
@@ -46,19 +46,19 @@ describe("server-authoritative fullResync", () => {
       assert.equal(result.success, true);
       assert.deepEqual((await database.get("organizations").query().fetch()).map((r) => r.id), ["server"]);
       assert.equal((await database.get("organizations").find("server"))._raw._status, "synced");
-      assert.deepEqual(requests, [{ changes: {}, lastPulledAt: 0, fullMemberPull: true }]);
+      assert.deepEqual(requests, [{ changes: {}, lastPulledAt: 0, fullMemberPull: true, restoreSnapshot: true }]);
       assert.equal(activeSession, session);
       assert.equal(signOutCalls, 0);
       assert.equal(isSyncInProgress(), false);
     } finally { globalThis.fetch = originalFetch; }
   });
 
-  for (const failure of ["network", "http", "invalid", "session"]) {
+  for (const failure of ["network", "http", "invalid", "legacy", "session"]) {
     it(`${failure} failure leaves local data untouched`, async () => {
       if (failure === "session") activeSession = null;
       globalThis.fetch = (async () => {
         if (failure === "network") throw new Error("Offline");
-        return { ok: failure !== "http", status: 500, text: async () => "Failed", json: async () => ({}) };
+        return { ok: failure !== "http", status: 500, text: async () => "Failed", json: async () => failure === "legacy" ? { ...snapshot(), restoreSnapshotVersion: undefined } : {} };
       }) as any;
       try {
         let prepared = false;

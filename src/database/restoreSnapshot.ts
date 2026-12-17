@@ -5,7 +5,7 @@ export function validateRestoreSnapshot(value: any): {
   changes: SyncDatabaseChangeSet;
   timestamp: number;
 } {
-  if (!value || !Number.isFinite(value.timestamp) || value.timestamp <= 0 ||
+  if (!value || value.restoreSnapshotVersion !== 1 || !Number.isFinite(value.timestamp) || value.timestamp <= 0 ||
       !value.changes || typeof value.changes !== "object" ||
       !value.changes.organizations || !value.changes.school_members) {
     throw new Error("Invalid server snapshot");

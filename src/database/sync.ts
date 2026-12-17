@@ -359,7 +359,7 @@ export async function fullResync(beforeReset: () => Promise<void>): Promise<Sync
                 Authorization: `Bearer ${session.access_token}`,
                 apikey: SUPABASE_ANON_KEY!,
               },
-              body: JSON.stringify({ changes: {}, lastPulledAt: 0, fullMemberPull: true }),
+              body: JSON.stringify({ changes: {}, lastPulledAt: 0, fullMemberPull: true, restoreSnapshot: true }),
             });
             if (!response.ok) throw new Error(`Snapshot download failed (${response.status}): ${await response.text()}`);
             const snapshot = validateRestoreSnapshot(await response.json());

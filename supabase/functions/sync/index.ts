@@ -12,6 +12,7 @@ import { SyncPushChanges, SyncContext } from "./types.ts";
 import { columnMigratedTables } from "./utils.ts";
 import { syncOrganization } from "./sync-organization.ts";
 import { syncUser } from "./sync-user.ts";
+import { restoreReadClient } from "./restore-client.ts";
 
 Deno.serve(async (req) => {
   // Handle CORS
@@ -62,7 +63,10 @@ Deno.serve(async (req) => {
 
     // Parse request body
     const body: SyncPushChanges = await req.json();
-    const { changes, lastPulledAt, migration, fullMemberPull } = body;
+    const { changes, lastPulledAt, migration, fullMemberPull, restoreSnapshot } = body;
+    if (restoreSnapshot && (lastPulledAt !== 0 || Object.keys(changes ?? {}).length > 0)) {
+      throw new Error("Restore requires a full read with no pushed changes");
+    }
 
     console.log(`[SYNC] Starting sync for user: ${user.id}`);
 
@@ -99,7 +103,7 @@ Deno.serve(async (req) => {
 
     // Prepare context for sync functions
     const syncContext: SyncContext = {
-      supabaseClient: supabaseActor,
+      supabaseClient: restoreSnapshot ? restoreReadClient(supabaseActor) : supabaseActor,
       userId: user.id,
       changes,
       lastPulledAt,
@@ -122,7 +126,7 @@ Deno.serve(async (req) => {
 
     // Return sync result
     // Echoed so the client stops asking only once a server handled it.
-    return new Response(JSON.stringify({ ...result, fullMemberPull: syncContext.fullMemberPull }), {
+    return new Response(JSON.stringify({ ...result, fullMemberPull: syncContext.fullMemberPull, ...(restoreSnapshot ? { restoreSnapshotVersion: 1 } : {}) }), {
       status: 200,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });

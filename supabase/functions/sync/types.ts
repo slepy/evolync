@@ -20,6 +20,8 @@ export interface SyncPushChanges {
   migration?: { from: number; tables: string[]; columns: { table: string; columns: string[] }[] } | null;
   /** Sent once by a client: pull the member tables of its schools in full. */
   fullMemberPull?: boolean;
+  /** Strict, paginated, read-only full snapshot. */
+  restoreSnapshot?: boolean;
 }
 
 export interface SyncContext {

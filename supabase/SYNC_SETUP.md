@@ -52,6 +52,10 @@ A normal tap still performs the usual two-way sync.
 - Requires an authenticated, online device and no running sync.
 - Locks synchronization and blocks editing with the launch screen.
 - Downloads and validates a full snapshot with an empty push first (60 s timeout).
+  A dedicated read-only server client pages every collection query in stable ID
+  order, uses exact counts (including when the server row cap is lower than the
+  page size), and rejects query errors, missing counts, duplicate IDs or changing
+  counts. Only a completed strict read returns `restoreSnapshotVersion: 1`.
   Network, HTTP, session or validation errors before replacement leave local data intact.
 - Unmounts database observers before resetting WatermelonDB and sync metadata.
 - Imports the downloaded snapshot without a push; server values win, including
@@ -60,8 +64,9 @@ A normal tap still performs the usual two-way sync.
 - A storage/import error after the reset is not rolled back; retry recovery/sync.
 
 Deploy the updated `sync` Edge Function with the app: users without school
-memberships must still receive their private notebook and tags. The app rejects
-incomplete notifications-only snapshots rather than clearing local data for them.
+memberships must still receive their private notebook and tags. The app requires
+`restoreSnapshotVersion: 1`; responses from older/non-strict backends are rejected
+rather than clearing local data for an unverified or partial snapshot.
 
 Manual native QA: cancel the confirmation; restore with unsent edits; verify the
 session survives; test offline/download failure; restore from a removed member's
