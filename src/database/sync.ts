@@ -328,6 +328,9 @@ export function shouldSync(
   return elapsed >= intervalMs;
 }
 
+/** Tables the server still sends but the app no longer has (safe to drop from a restore). */
+const LEGACY_SERVER_TABLES = ["step_techniques"];
+
 /**
  * Server-authoritative restore: download and validate first, then unmount
  * observers through beforeReset, clear WatermelonDB and import without a push.
@@ -373,6 +376,11 @@ export async function fullResync(beforeReset: () => Promise<void>): Promise<Sync
             });
             if (!response.ok) throw new Error(`Snapshot download failed (${response.status}): ${await response.text()}`);
             const snapshot = validateRestoreSnapshot(await response.json());
+            // The server still pulls tables this app dropped from its schema; ignore
+            // them instead of blocking the restore. A genuinely new table still stops it.
+            for (const table of LEGACY_SERVER_TABLES) {
+              if (!database.schema.tables[table]) delete (snapshot.changes as Record<string, unknown>)[table];
+            }
             const unsupported = Object.keys(snapshot.changes).filter((table) => !database.schema.tables[table]);
             if (unsupported.length > 0) {
               throw new Error(`Server snapshot contains an unsupported table (${unsupported.join(", ")}); update the app first`);
