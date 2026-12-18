@@ -152,25 +152,8 @@ export async function pullThreeDChanges(
     pullChanges.sequence_steps = await fetchTableChanges("sequence_steps", (q) =>
       q.in("sequence_id", sequenceIds),
     );
-
-    // Get step IDs for step_techniques
-    const { data: userSteps } = await supabaseClient
-      .from("sequence_steps")
-      .select("id")
-      .in("sequence_id", sequenceIds)
-      .is("deleted_at", null);
-    const stepIds = (userSteps || []).map((s: any) => s.id);
-
-    if (stepIds.length > 0) {
-      pullChanges.step_techniques = await fetchTableChanges("step_techniques", (q) =>
-        q.in("step_id", stepIds),
-      );
-    } else {
-      pullChanges.step_techniques = { created: [], updated: [], deleted: [] };
-    }
   } else {
     pullChanges.sequence_steps = { created: [], updated: [], deleted: [] };
-    pullChanges.step_techniques = { created: [], updated: [], deleted: [] };
   }
 
   return pullChanges;
