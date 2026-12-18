@@ -378,7 +378,9 @@ export async function fullResync(beforeReset: () => Promise<void>): Promise<Sync
             const snapshot = validateRestoreSnapshot(await response.json());
             // The server still pulls tables this app dropped from its schema; ignore
             // them instead of blocking the restore. A genuinely new table still stops it.
-            for (const table of LEGACY_SERVER_TABLES) delete (snapshot.changes as Record<string, unknown>)[table];
+            for (const table of LEGACY_SERVER_TABLES) {
+              if (!database.schema.tables[table]) delete (snapshot.changes as Record<string, unknown>)[table];
+            }
             const unsupported = Object.keys(snapshot.changes).filter((table) => !database.schema.tables[table]);
             if (unsupported.length > 0) {
               throw new Error(`Server snapshot contains an unsupported table (${unsupported.join(", ")}); update the app first`);
