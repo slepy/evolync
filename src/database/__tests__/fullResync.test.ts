@@ -122,6 +122,12 @@ describe("server-authoritative fullResync", () => {
     } finally { globalThis.fetch = originalFetch; }
   });
 
+  it("ignores the legacy step_techniques table the server still sends", async () => {
+    globalThis.fetch = (async () => new Response(JSON.stringify({ ...snapshot(), changes: { ...snapshot().changes, step_techniques: empty() } }), { status: 200 })) as any;
+    const result = await fullResync(async () => {});
+    assert.equal(result.success, true);
+  });
+
   it("waits for screen cleanup before resetting local data", async () => {
     let release!: () => void;
     let prepared!: () => void;
